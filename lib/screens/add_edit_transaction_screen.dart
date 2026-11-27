@@ -5,6 +5,7 @@ import '../core/app_theme.dart';
 import '../core/constants.dart';
 import '../core/formatters.dart';
 import '../models/transaction.dart';
+import '../providers/budget_provider.dart';
 import '../providers/transaction_provider.dart';
 
 class AddEditTransactionScreen extends StatefulWidget {
@@ -18,7 +19,6 @@ class AddEditTransactionScreen extends StatefulWidget {
 }
 
 class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
-  // Remember the last used category (fast entry)
   static String? _lastExpenseCategory;
   static String? _lastIncomeCategory;
 
@@ -94,6 +94,7 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
     );
 
     final provider = context.read<TransactionProvider>();
+    final budgets = context.read<BudgetProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
 
@@ -108,8 +109,24 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
       _lastIncomeCategory = _category;
     }
 
+    // Budget alert check
+    String message = _isEdit ? 'Transaction updated' : 'Transaction saved';
+    Color? color;
+    final now = DateTime.now();
+    if (_type == 'expense' && _date.year == now.year && _date.month == now.month) {
+      final spent = provider.categoryTotals(now)[_category!] ?? 0;
+      final alert = await budgets.checkAlert(_category!, spent);
+      if (alert != null) {
+        message = alert.text;
+        color = alert.over ? AppColors.expense : AppColors.warning;
+      }
+    }
+
+    messenger.clearSnackBars();
     messenger.showSnackBar(SnackBar(
-      content: Text(_isEdit ? 'Transaction updated' : 'Transaction saved'),
+      content: Text(message),
+      backgroundColor: color,
+      duration: const Duration(seconds: 4),
     ));
     nav.pop();
   }
