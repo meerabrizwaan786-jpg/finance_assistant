@@ -1,42 +1,67 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'core/app_theme.dart';
-import 'core/constants.dart';
 import 'core/formatters.dart';
+import 'data/transaction_repository.dart';
+import 'models/transaction.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: '.env');
-  runApp(const FinanceApp());
+  runApp(MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.lightTheme,
+    home: const DbTestScreen(),
+  ));
 }
 
-class FinanceApp extends StatelessWidget {
-  const FinanceApp({super.key});
+class DbTestScreen extends StatefulWidget {
+  const DbTestScreen({super.key});
+  @override
+  State<DbTestScreen> createState() => _DbTestScreenState();
+}
+
+class _DbTestScreenState extends State<DbTestScreen> {
+  final repo = TransactionRepository();
+  List<TransactionModel> items = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final all = await repo.getAll();
+    setState(() => items = all);
+  }
+
+  Future<void> _addTest() async {
+    await repo.insert(TransactionModel(
+      type: 'expense',
+      amount: 1200,
+      category: 'Food',
+      date: DateTime.now(),
+      note: 'Test lunch',
+    ));
+    _load();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final keyLoaded = (dotenv.env['ANTHROPIC_API_KEY'] ?? '').isNotEmpty;
-    return MaterialApp(
-      title: 'Finance Assistant',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      home: Scaffold(
-        appBar: AppBar(title: const Text('Setup test')),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(formatMoney(45000),
-                  style: const TextStyle(fontSize: 32, color: AppColors.primary)),
-              Text(formatDate(DateTime.now())),
-              const SizedBox(height: 12),
-              Icon(categoryInfo('Food').icon,
-                  color: categoryInfo('Food').color, size: 40),
-              const SizedBox(height: 12),
-              Text(keyLoaded ? 'API key loaded - OK' : 'API key NOT found'),
-            ],
-          ),
-        ),
+    return Scaffold(
+      appBar: AppBar(title: Text('Database test: ${items.length} rows')),
+      body: ListView(
+        children: items
+            .map((t) => ListTile(
+                  title: Text('${t.category} - ${formatMoney(t.amount)}'),
+                  subtitle: Text(formatDate(t.date)),
+                ))
+            .toList(),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _addTest,
+        child: const Icon(Icons.add),
       ),
     );
   }
