@@ -1,13 +1,243 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../core/app_theme.dart';
+import '../core/constants.dart';
+import '../core/formatters.dart';
+import '../models/transaction.dart';
+import '../providers/transaction_provider.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/transaction_tile.dart';
+import 'add_edit_transaction_screen.dart';
 
-class HistoryScreen extends StatelessWidget {
+class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
 
   @override
+  State<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends State<HistoryScreen> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+  String _type = 'all'; // all, income, expense
+  String? _category;
+  final Set<int> _hidden = {}; // rows removed by swipe, until the list reloads
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  String _dayLabel(DateTime d) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(d.year, d.month, d.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    return formatDate(d);
+  }
+
+  List<TransactionModel> _filter(List<TransactionModel> all) {
+    final q = _query.toLowerCase();
+    return all.where((t) {
+      if (t.id != null && _hidden.contains(t.id)) return false;
+      if (_type != 'all' && t.type != _type) return false;
+      if (_category != null && t.category != _category) return false;
+      if (q.isNotEmpty &&
+          !t.category.toLowerCase().contains(q) &&
+          !(t.note ?? '').toLowerCase().contains(q)) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  void _delete(TransactionModel t) {
+    final provider = context.read<TransactionProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _hidden.add(t.id!));
+    provider.delete(t);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(SnackBar(
+      content: const Text('Transaction deleted'),
+      duration: const Duration(seconds: 4),
+      action: SnackBarAction(
+        label: 'UNDO',
+        onPressed: () async {
+          await provider.restore(t);
+          if (mounted) setState(() => _hidden.remove(t.id));
+        },
+      ),
+    ));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final tx = context.watch<TransactionProvider>();
+    final filtered = _filter(tx.items);
+
+    // Group by day (list is already newest first)
+    final groups = <String, List<TransactionModel>>{};
+    for (final t in filtered) {
+      groups.putIfAbsent(dbDate(t.date), () => []).add(t);
+    }
+
+    final allCategories = [...expenseCategories, ...incomeCategories];
+    final filtersActive = _query.isNotEmpty || _type != 'all' || _category != null;
+
     return Scaffold(
       appBar: AppBar(title: const Text('History')),
-      body: const Center(child: Text('History - coming soon')),
+      body: Column(
+        children: [
+          // Search bar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (v) => setState(() => _query = v.trim()),
+              decoration: InputDecoration(
+                hintText: 'Search notes or categories',
+                prefixIcon: const Icon(Icons.search),
+                isDense: true,
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
+              ),
+            ),
+          ),
+          // Type filter
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (final option in const ['all', 'income', 'expense'])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(option[0].toUpperCase() + option.substring(1)),
+                      selected: _type == option,
+                      onSelected: (_) => setState(() {
+                        _type = option;
+                        _category = null;
+                      }),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          // Category filter
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: allCategories
+                  .where((c) =>
+                      _type == 'all' ||
+                      (_type == 'expense' ? expenseCategories.contains(c) : incomeCategories.contains(c)))
+                  .map((c) => Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: FilterChip(
+                          avatar: Icon(c.icon, size: 16, color: c.color),
+                          label: Text(c.name),
+                          selected: _category == c.name,
+                          onSelected: (sel) => setState(() => _category = sel ? c.name : null),
+                        ),
+                      ))
+                  .toList(),
+            ),
+          ),
+          const Divider(height: 1),
+          // List
+          Expanded(
+            child: filtered.isEmpty
+                ? EmptyState(
+                    icon: filtersActive ? Icons.search_off : Icons.receipt_long,
+                    message: filtersActive
+                        ? 'No transactions match your search or filters.'
+                        : 'No transactions yet.\nTap + to add your first one.',
+                    buttonText: filtersActive ? 'Clear filters' : null,
+                    onPressed: filtersActive
+                        ? () {
+                            _searchCtrl.clear();
+                            setState(() {
+                              _query = '';
+                              _type = 'all';
+                              _category = null;
+                            });
+                          }
+                        : null,
+                  )
+                : ListView(
+                    padding: const EdgeInsets.only(bottom: 90),
+                    children: [
+                      for (final entry in groups.entries) ...[
+                        _DayHeader(
+                          label: _dayLabel(entry.value.first.date),
+                          net: entry.value.fold(0, (s, t) => s + (t.isIncome ? t.amount : -t.amount)),
+                        ),
+                        for (final t in entry.value)
+                          Dismissible(
+                            key: ValueKey('tx-${t.id}'),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              color: AppColors.expense,
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 24),
+                              child: const Icon(Icons.delete, color: Colors.white),
+                            ),
+                            onDismissed: (_) => _delete(t),
+                            child: TransactionTile(
+                              t: t,
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => AddEditTransactionScreen(existing: t)),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DayHeader extends StatelessWidget {
+  final String label;
+  final int net;
+  const _DayHeader({required this.label, required this.net});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.light,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Row(
+        children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.dark)),
+          const Spacer(),
+          Text(
+            '${net >= 0 ? '+' : '-'} ${formatMoney(net.abs())}',
+            style: TextStyle(
+              fontSize: 12,
+              color: net >= 0 ? AppColors.income : AppColors.expense,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
