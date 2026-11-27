@@ -1,14 +1,16 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
-import '../core/demo_data.dart';
+import '../core/constants.dart';
 import '../core/formatters.dart';
 import '../providers/budget_provider.dart';
+import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/transaction_tile.dart';
 import 'add_edit_transaction_screen.dart';
 import 'ai_insights_screen.dart';
+import 'settings_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -20,36 +22,11 @@ class HomeScreen extends StatelessWidget {
     return 'Good evening';
   }
 
-  Future<void> _onMenu(BuildContext context, String value) async {
-    final tx = context.read<TransactionProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    if (value == 'demo') {
-      await insertDemoData();
-      await tx.load();
-      messenger.showSnackBar(const SnackBar(content: Text('Demo data added')));
-    } else if (value == 'clear') {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: const Text('Delete all transactions?'),
-          content: const Text('This cannot be undone.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete all')),
-          ],
-        ),
-      );
-      if (ok == true) {
-        await tx.clearAll();
-        messenger.showSnackBar(const SnackBar(content: Text('All transactions deleted')));
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final tx = context.watch<TransactionProvider>();
     final budgets = context.watch<BudgetProvider>();
+    final name = context.watch<SettingsProvider>().name ?? 'there';
     final now = DateTime.now();
     final monthIncome = tx.monthIncome(now);
     final monthExpense = tx.monthExpense(now);
@@ -61,16 +38,15 @@ class HomeScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(_greeting(), style: Theme.of(context).textTheme.bodyMedium),
-            const Text('Finance Assistant', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text('$name \u{1F44B}', style: const TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
         actions: [
-          PopupMenuButton<String>(
-            onSelected: (v) => _onMenu(context, v),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'demo', child: Text('Load demo data')),
-              PopupMenuItem(value: 'clear', child: Text('Clear all data')),
-            ],
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
           ),
         ],
       ),
@@ -91,6 +67,10 @@ class HomeScreen extends StatelessWidget {
                 if (totalBudget > 0) ...[
                   const SizedBox(height: 12),
                   _BudgetLeftCard(spent: monthExpense, total: totalBudget),
+                ],
+                if (monthExpense > 0) ...[
+                  const SizedBox(height: 12),
+                  _TopSpendingCard(totals: tx.categoryTotals(now), total: monthExpense),
                 ],
                 const SizedBox(height: 12),
                 _AiCard(
@@ -131,7 +111,7 @@ class HomeScreen extends StatelessWidget {
                         style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                   ],
                 ),
-                const SizedBox(height: 80), // space for the + button
+                const SizedBox(height: 80),
               ],
             ),
     );
@@ -154,11 +134,24 @@ class _BalanceCard extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.dark.withValues(alpha: 0.3),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Total Balance', style: TextStyle(color: Colors.white70)),
+          const Row(
+            children: [
+              Text('Total Balance', style: TextStyle(color: Colors.white70)),
+              Spacer(),
+              Icon(Icons.account_balance_wallet_outlined, color: Colors.white70),
+            ],
+          ),
           const SizedBox(height: 6),
           Text(formatMoney(balance),
               style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
@@ -246,6 +239,54 @@ class _BudgetLeftCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text('${formatMoney(spent)} of ${formatMoney(total)}',
                 style: const TextStyle(fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopSpendingCard extends StatelessWidget {
+  final Map<String, int> totals;
+  final int total;
+  const _TopSpendingCard({required this.totals, required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    final sorted = totals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final top = sorted.take(3);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Top spending this month', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            for (final e in top)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Icon(categoryInfo(e.key).icon, size: 18, color: categoryInfo(e.key).color),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(e.key)),
+                        Text(formatMoney(e.value), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(
+                      value: e.value / total,
+                      color: categoryInfo(e.key).color,
+                      backgroundColor: categoryInfo(e.key).color.withValues(alpha: 0.15),
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),

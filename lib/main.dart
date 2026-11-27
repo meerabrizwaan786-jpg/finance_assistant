@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import 'core/app_theme.dart';
 import 'providers/budget_provider.dart';
 import 'providers/insights_provider.dart';
+import 'providers/settings_provider.dart';
 import 'providers/transaction_provider.dart';
 import 'screens/main_shell.dart';
+import 'screens/welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,6 +15,7 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => SettingsProvider()..load()),
         ChangeNotifierProvider(create: (_) => TransactionProvider()..load()),
         ChangeNotifierProvider(create: (_) => BudgetProvider()..load()),
         ChangeNotifierProvider(create: (_) => InsightsProvider()),
@@ -27,11 +30,20 @@ class FinanceApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+    Widget home;
+    if (!settings.loaded) {
+      home = const Scaffold(body: Center(child: CircularProgressIndicator()));
+    } else if (settings.name == null || settings.name!.isEmpty) {
+      home = const WelcomeScreen();
+    } else {
+      home = const MainShell();
+    }
     return MaterialApp(
       title: 'Finance Assistant',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: const MainShell(),
+      home: home,
     );
   }
 }
