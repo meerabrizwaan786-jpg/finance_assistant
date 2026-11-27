@@ -7,6 +7,7 @@ import 'providers/insights_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/transaction_provider.dart';
 import 'screens/main_shell.dart';
+import 'screens/pin_screen.dart';
 import 'screens/welcome_screen.dart';
 
 Future<void> main() async {
@@ -25,8 +26,39 @@ Future<void> main() async {
   );
 }
 
-class FinanceApp extends StatelessWidget {
+class FinanceApp extends StatefulWidget {
   const FinanceApp({super.key});
+
+  @override
+  State<FinanceApp> createState() => _FinanceAppState();
+}
+
+class _FinanceAppState extends State<FinanceApp> with WidgetsBindingObserver {
+  DateTime? _pausedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _pausedAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed && _pausedAt != null) {
+      if (DateTime.now().difference(_pausedAt!).inSeconds >= 30) {
+        context.read<SettingsProvider>().lock();
+      }
+      _pausedAt = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +76,14 @@ class FinanceApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       home: home,
+      // The lock screen covers everything, including open pages
+      builder: (context, child) => Stack(
+        children: [
+          child ?? const SizedBox(),
+          if (settings.isLocked)
+            const Positioned.fill(child: PinScreen(mode: PinMode.unlock)),
+        ],
+      ),
     );
   }
 }

@@ -49,8 +49,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   const CircleAvatar(
                     radius: 44,
                     backgroundColor: Colors.white,
-                    child: Text('Rs',
-                        style: TextStyle(color: AppColors.primary, fontSize: 30, fontWeight: FontWeight.bold)),
+                    child: Icon(Icons.trending_up, color: AppColors.primary, size: 44),
                   ),
                   const SizedBox(height: 20),
                   const Text('Finance Assistant',

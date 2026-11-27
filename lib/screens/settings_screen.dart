@@ -5,6 +5,7 @@ import '../core/app_theme.dart';
 import '../core/demo_data.dart';
 import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
+import 'pin_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -29,6 +30,21 @@ class SettingsScreen extends StatelessWidget {
     );
     if (ok == true && ctrl.text.trim().isNotEmpty) {
       await settings.setName(ctrl.text);
+    }
+  }
+
+  Future<void> _togglePin(BuildContext context, bool turnOn) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PinScreen(mode: turnOn ? PinMode.create : PinMode.turnOff),
+      ),
+    );
+    if (changed == true) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(turnOn ? 'App lock turned on' : 'App lock turned off'),
+      ));
     }
   }
 
@@ -89,6 +105,14 @@ class SettingsScreen extends StatelessWidget {
             trailing: const Icon(Icons.edit),
             onTap: () => _editName(context),
           ),
+          const _Header('Security'),
+          SwitchListTile(
+            secondary: const Icon(Icons.pin_outlined),
+            title: const Text('App lock (PIN)'),
+            subtitle: const Text('Ask for a 4-digit PIN when the app opens'),
+            value: settings.pinEnabled,
+            onChanged: (v) => _togglePin(context, v),
+          ),
           const _Header('Data'),
           ListTile(
             leading: const Icon(Icons.dataset_outlined),
@@ -114,7 +138,8 @@ class SettingsScreen extends StatelessWidget {
             subtitle: Text(
                 'All transactions and budgets are stored locally in SQLite. '
                 'When you ask for AI insights, only monthly totals by category are sent. '
-                'Notes and single transactions never leave the phone.'),
+                'Notes and single transactions never leave the phone. '
+                'Your PIN is stored only as a secure hash.'),
           ),
           const ListTile(
             leading: Icon(Icons.info_outline),
@@ -123,7 +148,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           const _Header('About'),
           const ListTile(
-            leading: Icon(Icons.account_balance_wallet_outlined),
+            leading: Icon(Icons.trending_up),
             title: Text('AI-Powered Personal Finance Assistant'),
             subtitle: Text('Version 1.0.0\nBuilt with Flutter, SQLite, Provider and the Claude API'),
             isThreeLine: true,
