@@ -1,4 +1,7 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/recurring_provider.dart';
+import '../providers/transaction_provider.dart';
 import 'add_edit_transaction_screen.dart';
 import 'analytics_screen.dart';
 import 'budget_screen.dart';
@@ -21,6 +24,26 @@ class _MainShellState extends State<MainShell> {
     AnalyticsScreen(),
     BudgetScreen(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Add any recurring transactions that are due this month
+    WidgetsBinding.instance.addPostFrameCallback((_) => _applyRecurring());
+  }
+
+  Future<void> _applyRecurring() async {
+    final recurring = context.read<RecurringProvider>();
+    final tx = context.read<TransactionProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final added = await recurring.applyDue();
+    if (added > 0) {
+      await tx.load();
+      messenger.showSnackBar(SnackBar(
+        content: Text('Added $added recurring transaction${added == 1 ? '' : 's'} for this month'),
+      ));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

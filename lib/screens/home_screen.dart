@@ -11,6 +11,7 @@ import '../widgets/transaction_tile.dart';
 import 'add_edit_transaction_screen.dart';
 import 'ai_insights_screen.dart';
 import 'settings_screen.dart';
+import '../widgets/goals_summary_card.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -77,6 +78,8 @@ class HomeScreen extends StatelessWidget {
                   onTap: () => Navigator.push(context,
                       MaterialPageRoute(builder: (_) => const AiInsightsScreen())),
                 ),
+                const SizedBox(height: 12),
+                const GoalsSummaryCard(),
                 const SizedBox(height: 20),
                 Text('Recent transactions',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),

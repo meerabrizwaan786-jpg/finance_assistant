@@ -6,6 +6,9 @@ import '../core/constants.dart';
 import '../core/formatters.dart';
 import '../providers/transaction_provider.dart';
 import '../widgets/empty_state.dart';
+import '../providers/budget_provider.dart';
+import '../providers/settings_provider.dart';
+import '../services/report_service.dart';
 import 'ai_insights_screen.dart';
 
 class AnalyticsScreen extends StatefulWidget {
@@ -37,7 +40,23 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       ..sort((a, b) => b.value.compareTo(a.value));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Analytics')),
+      appBar: AppBar(
+        title: const Text('Analytics'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            tooltip: 'Monthly PDF report',
+            onPressed: tx.inMonth(_month).isEmpty
+                ? null
+                : () => ReportService.shareMonthlyPdf(
+                      month: _month,
+                      tx: tx,
+                      budgets: context.read<BudgetProvider>(),
+                      name: context.read<SettingsProvider>().name,
+                    ),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
         children: [

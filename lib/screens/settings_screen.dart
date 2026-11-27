@@ -5,7 +5,9 @@ import '../core/app_theme.dart';
 import '../core/demo_data.dart';
 import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
+import 'goals_screen.dart';
 import 'pin_screen.dart';
+import 'recurring_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -104,6 +106,21 @@ class SettingsScreen extends StatelessWidget {
             subtitle: Text(settings.name ?? ''),
             trailing: const Icon(Icons.edit),
             onTap: () => _editName(context),
+          ),
+          const _Header('Planning'),
+          ListTile(
+            leading: const Icon(Icons.autorenew),
+            title: const Text('Recurring transactions'),
+            subtitle: const Text('Rent, fees, salary or subscriptions added every month'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecurringScreen())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.flag_outlined),
+            title: const Text('Savings goals'),
+            subtitle: const Text('Save towards things you want'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GoalsScreen())),
           ),
           const _Header('Security'),
           SwitchListTile(

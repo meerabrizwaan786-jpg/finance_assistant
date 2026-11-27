@@ -45,7 +45,7 @@ class _PinScreenState extends State<PinScreen> {
 
   Future<void> _done() async {
     final settings = context.read<SettingsProvider>();
-    final nav = Navigator.maybeOf(context);
+    final nav = Navigator.maybeOf(context); // null on the lock screen
     final pin = _entered;
     await Future.delayed(const Duration(milliseconds: 150));
     if (!mounted) return;
