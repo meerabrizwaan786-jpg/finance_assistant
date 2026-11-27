@@ -10,6 +10,7 @@ class SettingsProvider extends ChangeNotifier {
   bool loaded = false;
   bool unlocked = false;
   ThemeMode themeMode = ThemeMode.system;
+  bool biometric = false; // unlock with fingerprint
   String language = 'en'; // 'en' or 'ur'
 
   bool get isUrdu => language == 'ur';
@@ -23,6 +24,7 @@ class SettingsProvider extends ChangeNotifier {
     _pinHash = prefs.getString('pin_hash');
     themeMode = ThemeMode.values[prefs.getInt('theme_mode') ?? 0];
     language = prefs.getString('language') ?? 'en';
+    biometric = prefs.getBool('biometric') ?? false;
     S.urdu = isUrdu;
     loaded = true;
     notifyListeners();
@@ -66,8 +68,23 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> removePin() async {
     _pinHash = null;
+    biometric = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('pin_hash');
+    await prefs.remove('biometric');
+    notifyListeners();
+  }
+
+  Future<void> setBiometric(bool value) async {
+    biometric = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('biometric', value);
+    notifyListeners();
+  }
+
+  /// Called after a successful fingerprint check.
+  void unlockWithBiometric() {
+    unlocked = true;
     notifyListeners();
   }
 

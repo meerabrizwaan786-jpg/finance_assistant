@@ -8,6 +8,7 @@ import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
 import 'goals_screen.dart';
 import 'pin_screen.dart';
+import '../services/biometric_service.dart';
 import 'recurring_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -48,6 +49,26 @@ class SettingsScreen extends StatelessWidget {
       messenger.showSnackBar(SnackBar(
         content: Text(turnOn ? tr('App lock turned on') : tr('App lock turned off')),
       ));
+    }
+  }
+
+  Future<void> _toggleBiometric(BuildContext context, bool turnOn) async {
+    final settings = context.read<SettingsProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    if (!turnOn) {
+      await settings.setBiometric(false);
+      return;
+    }
+    if (!await BiometricService.available()) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(tr('Fingerprint is not available. Add a fingerprint in the phone settings first.')),
+      ));
+      return;
+    }
+    final ok = await BiometricService.authenticate(tr('Confirm your fingerprint'));
+    if (ok) {
+      await settings.setBiometric(true);
+      messenger.showSnackBar(SnackBar(content: Text(tr('Fingerprint unlock turned on'))));
     }
   }
 
@@ -156,6 +177,14 @@ class SettingsScreen extends StatelessWidget {
             value: settings.pinEnabled,
             onChanged: (v) => _togglePin(context, v),
           ),
+          if (settings.pinEnabled)
+            SwitchListTile(
+              secondary: Icon(Icons.fingerprint),
+              title: Text(tr('Unlock with fingerprint')),
+              subtitle: Text(tr('Use your fingerprint instead of typing the PIN')),
+              value: settings.biometric,
+              onChanged: (v) => _toggleBiometric(context, v),
+            ),
           _Header('Data'),
           ListTile(
             leading: Icon(Icons.dataset_outlined),

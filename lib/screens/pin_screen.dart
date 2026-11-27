@@ -3,6 +3,7 @@ import '../core/strings.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../providers/settings_provider.dart';
+import '../services/biometric_service.dart';
 
 enum PinMode { unlock, create, turnOff }
 
@@ -18,6 +19,23 @@ class _PinScreenState extends State<PinScreen> {
   String _entered = '';
   String? _first; // first entry when creating a PIN
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // Ask for the fingerprint straight away when the app is locked
+    if (widget.mode == PinMode.unlock) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && context.read<SettingsProvider>().biometric) _tryBiometric();
+      });
+    }
+  }
+
+  Future<void> _tryBiometric() async {
+    final settings = context.read<SettingsProvider>();
+    final ok = await BiometricService.authenticate(tr('Unlock Finance Assistant'));
+    if (ok && mounted) settings.unlockWithBiometric();
+  }
 
   String get _title {
     switch (widget.mode) {
@@ -169,7 +187,9 @@ class _PinScreenState extends State<PinScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  _key(''),
+                  (widget.mode == PinMode.unlock && context.watch<SettingsProvider>().biometric)
+                      ? _key('', icon: Icons.fingerprint, onTap: _tryBiometric)
+                      : _key(''),
                   _key('0', onTap: () => _tap('0')),
                   _key('', icon: Icons.backspace_outlined, onTap: _backspace),
                 ],
