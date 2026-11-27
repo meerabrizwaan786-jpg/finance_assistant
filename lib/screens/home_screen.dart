@@ -1,13 +1,276 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../core/app_theme.dart';
+import '../core/demo_data.dart';
+import '../core/formatters.dart';
+import '../providers/budget_provider.dart';
+import '../providers/transaction_provider.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/transaction_tile.dart';
+import 'add_edit_transaction_screen.dart';
+import 'ai_insights_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  Future<void> _onMenu(BuildContext context, String value) async {
+    final tx = context.read<TransactionProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    if (value == 'demo') {
+      await insertDemoData();
+      await tx.load();
+      messenger.showSnackBar(const SnackBar(content: Text('Demo data added')));
+    } else if (value == 'clear') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Delete all transactions?'),
+          content: const Text('This cannot be undone.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete all')),
+          ],
+        ),
+      );
+      if (ok == true) {
+        await tx.clearAll();
+        messenger.showSnackBar(const SnackBar(content: Text('All transactions deleted')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final tx = context.watch<TransactionProvider>();
+    final budgets = context.watch<BudgetProvider>();
+    final now = DateTime.now();
+    final monthIncome = tx.monthIncome(now);
+    final monthExpense = tx.monthExpense(now);
+    final totalBudget = budgets.limits.values.fold(0, (a, b) => a + b);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Home')),
-      body: const Center(child: Text('Home - coming soon')),
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_greeting(), style: Theme.of(context).textTheme.bodyMedium),
+            const Text('Finance Assistant', style: TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (v) => _onMenu(context, v),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'demo', child: Text('Load demo data')),
+              PopupMenuItem(value: 'clear', child: Text('Clear all data')),
+            ],
+          ),
+        ],
+      ),
+      body: tx.loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _BalanceCard(balance: tx.balance, month: monthLabel(now)),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: _StatCard(label: 'Income', amount: monthIncome, color: AppColors.income, icon: Icons.arrow_downward)),
+                    const SizedBox(width: 12),
+                    Expanded(child: _StatCard(label: 'Expenses', amount: monthExpense, color: AppColors.expense, icon: Icons.arrow_upward)),
+                  ],
+                ),
+                if (totalBudget > 0) ...[
+                  const SizedBox(height: 12),
+                  _BudgetLeftCard(spent: monthExpense, total: totalBudget),
+                ],
+                const SizedBox(height: 12),
+                _AiCard(
+                  onTap: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const AiInsightsScreen())),
+                ),
+                const SizedBox(height: 20),
+                Text('Recent transactions',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                if (tx.items.isEmpty)
+                  EmptyState(
+                    icon: Icons.receipt_long,
+                    message: 'No transactions yet.\nAdd your first one.',
+                    buttonText: 'Add transaction',
+                    onPressed: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => const AddEditTransactionScreen())),
+                  )
+                else
+                  Card(
+                    child: Column(
+                      children: tx.recent
+                          .map((t) => TransactionTile(
+                                t: t,
+                                onTap: () => Navigator.push(context,
+                                    MaterialPageRoute(builder: (_) => AddEditTransactionScreen(existing: t))),
+                              ))
+                          .toList(),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.lock_outline, size: 14, color: Colors.grey.shade600),
+                    const SizedBox(width: 4),
+                    Text('Your data stays on this device.',
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                  ],
+                ),
+                const SizedBox(height: 80), // space for the + button
+              ],
+            ),
+    );
+  }
+}
+
+class _BalanceCard extends StatelessWidget {
+  final int balance;
+  final String month;
+  const _BalanceCard({required this.balance, required this.month});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.primary, AppColors.dark],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Total Balance', style: TextStyle(color: Colors.white70)),
+          const SizedBox(height: 6),
+          Text(formatMoney(balance),
+              style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          Text(month, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final String label;
+  final int amount;
+  final Color color;
+  final IconData icon;
+  const _StatCard({required this.label, required this.amount, required this.color, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: color.withValues(alpha: 0.15),
+              child: Icon(icon, color: color, size: 18),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('$label (month)', style: const TextStyle(fontSize: 12)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(formatMoney(amount),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: color, fontSize: 16)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BudgetLeftCard extends StatelessWidget {
+  final int spent;
+  final int total;
+  const _BudgetLeftCard({required this.spent, required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    final usage = spent / total;
+    final left = total - spent;
+    final color = usage >= 1
+        ? AppColors.expense
+        : usage >= 0.8
+            ? AppColors.warning
+            : AppColors.income;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              left >= 0
+                  ? 'Budget left this month: ${formatMoney(left)}'
+                  : 'Over budget by ${formatMoney(-left)}',
+              style: TextStyle(fontWeight: FontWeight.bold, color: color),
+            ),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: usage.clamp(0, 1).toDouble(),
+              color: color,
+              minHeight: 8,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            const SizedBox(height: 4),
+            Text('${formatMoney(spent)} of ${formatMoney(total)}',
+                style: const TextStyle(fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AiCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _AiCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: AppColors.light,
+      child: ListTile(
+        onTap: onTap,
+        leading: const CircleAvatar(
+          backgroundColor: AppColors.primary,
+          child: Icon(Icons.auto_awesome, color: Colors.white),
+        ),
+        title: const Text('AI Spending Insights', style: TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: const Text('Get personal advice on your spending'),
+        trailing: const Icon(Icons.chevron_right),
+      ),
     );
   }
 }
