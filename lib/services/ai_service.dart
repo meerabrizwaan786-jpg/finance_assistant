@@ -13,7 +13,7 @@ class AiService {
   static const _url = 'https://api.anthropic.com/v1/messages';
   static const _model = 'claude-haiku-5-5';
 
-  static const _prompt = """
+  static const _insightsPrompt = """
 You are a friendly personal finance coach for a university student in Pakistan.
 Below is a JSON summary of their spending for the current month (amounts in PKR).
 The month may not be finished yet: see day_of_month and days_in_month.
@@ -31,9 +31,30 @@ Keep the whole reply under 200 words.
 Do not give investment advice and do not invent any data that is not in the summary.
 """;
 
-  Future<String> getInsights(Map<String, dynamic> summary) async {
+  static const _chatPrompt = """
+You are a friendly personal finance coach inside a budgeting app for a university student in Pakistan.
+Answer the user's questions using only the JSON spending summary below (amounts in PKR).
+The current month may not be finished: see day_of_month and days_in_month.
+Reply in simple English in under 120 words. Use short paragraphs or "- " bullets.
+Do not use markdown symbols such as ** or #.
+Mention real numbers from the data when helpful. If the summary does not contain what is needed, say so honestly.
+Do not give investment advice and do not invent data.
+""";
+
+  Future<String> _send({
+    String? system,
+    required List<Map<String, String>> messages,
+    int maxTokens = 600,
+  }) async {
     final key = dotenv.env['ANTHROPIC_API_KEY'] ?? '';
     if (key.isEmpty) throw AiException('API key is missing from the .env file.');
+
+    final body = <String, dynamic>{
+      'model': _model,
+      'max_tokens': maxTokens,
+      'messages': messages,
+    };
+    if (system != null) body['system'] = system;
 
     final res = await http
         .post(
@@ -43,13 +64,7 @@ Do not give investment advice and do not invent any data that is not in the summ
             'anthropic-version': '2023-06-01',
             'content-type': 'application/json',
           },
-          body: jsonEncode({
-            'model': _model,
-            'max_tokens': 600,
-            'messages': [
-              {'role': 'user', 'content': '$_prompt\n\n${jsonEncode(summary)}'}
-            ],
-          }),
+          body: jsonEncode(body),
         )
         .timeout(const Duration(seconds: 30));
 
@@ -64,6 +79,20 @@ Do not give investment advice and do not invent any data that is not in the summ
         .where((c) => c['type'] == 'text')
         .map((c) => c['text'] as String)
         .join('\n')
+        .replaceAll('**', '')
         .trim();
   }
+
+  Future<String> getInsights(Map<String, dynamic> summary) => _send(
+        messages: [
+          {'role': 'user', 'content': '$_insightsPrompt\n\n${jsonEncode(summary)}'}
+        ],
+      );
+
+  /// history = previous messages, starting with a user message and alternating.
+  Future<String> ask(Map<String, dynamic> summary, List<Map<String, String>> history) => _send(
+        system: '$_chatPrompt\n\nSpending summary:\n${jsonEncode(summary)}',
+        messages: history,
+        maxTokens: 400,
+      );
 }

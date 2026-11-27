@@ -5,6 +5,7 @@ import '../core/app_theme.dart';
 import '../providers/budget_provider.dart';
 import '../providers/insights_provider.dart';
 import '../providers/transaction_provider.dart';
+import 'ask_ai_screen.dart';
 
 class AiInsightsScreen extends StatelessWidget {
   const AiInsightsScreen({super.key});
@@ -137,6 +138,13 @@ class AiInsightsScreen extends StatelessWidget {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             icon: const Icon(Icons.auto_awesome),
             label: Text(ins.result == null ? 'Generate AI insights' : 'Refresh AI insights'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AskAiScreen())),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+            icon: const Icon(Icons.chat_outlined),
+            label: const Text('Ask AI a question'),
           ),
 
           if (ins.loading)

@@ -45,7 +45,7 @@ class _PinScreenState extends State<PinScreen> {
 
   Future<void> _done() async {
     final settings = context.read<SettingsProvider>();
-    final nav = Navigator.of(context);
+    final nav = Navigator.maybeOf(context);
     final pin = _entered;
     await Future.delayed(const Duration(milliseconds: 150));
     if (!mounted) return;
@@ -66,7 +66,7 @@ class _PinScreenState extends State<PinScreen> {
           });
         } else if (_first == pin) {
           await settings.setPin(pin);
-          nav.pop(true);
+          nav?.pop(true);
         } else {
           setState(() {
             _first = null;
@@ -77,7 +77,7 @@ class _PinScreenState extends State<PinScreen> {
       case PinMode.turnOff:
         if (settings.checkPin(pin)) {
           await settings.removePin();
-          nav.pop(true);
+          nav?.pop(true);
         } else {
           setState(() {
             _entered = '';

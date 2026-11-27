@@ -7,6 +7,7 @@ import '../models/transaction.dart';
 import '../providers/transaction_provider.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/transaction_tile.dart';
+import '../services/export_service.dart';
 import 'add_edit_transaction_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -88,7 +89,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final filtersActive = _query.isNotEmpty || _type != 'all' || _category != null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('History')),
+      appBar: AppBar(title: const Text('History'), actions: [IconButton(icon: const Icon(Icons.ios_share), tooltip: 'Export CSV', onPressed: filtered.isEmpty ? null : () => ExportService.shareCsv(filtered))]),
       body: Column(
         children: [
           // Search bar
