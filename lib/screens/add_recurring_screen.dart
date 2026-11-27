@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
@@ -58,8 +59,8 @@ class _AddRecurringScreenState extends State<AddRecurringScreen> {
 
     messenger.showSnackBar(SnackBar(
       content: Text(added > 0
-          ? 'Saved and added for this month'
-          : 'Saved. It will be added on day $_day of each month'),
+          ? tr('Saved and added for this month')
+          : tr('Saved. It will be added on day {0} of each month', [_day])),
     ));
     nav.pop();
   }
@@ -67,16 +68,16 @@ class _AddRecurringScreenState extends State<AddRecurringScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Add recurring')),
+      appBar: AppBar(title: Text(tr('Add recurring'))),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(16),
           children: [
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'expense', label: Text('Expense'), icon: Icon(Icons.remove_circle_outline)),
-                ButtonSegment(value: 'income', label: Text('Income'), icon: Icon(Icons.add_circle_outline)),
+              segments: [
+                ButtonSegment(value: 'expense', label: Text(tr('Expense')), icon: Icon(Icons.remove_circle_outline)),
+                ButtonSegment(value: 'income', label: Text(tr('Income')), icon: Icon(Icons.add_circle_outline)),
               ],
               selected: {_type},
               onSelectionChanged: (s) => setState(() {
@@ -84,7 +85,7 @@ class _AddRecurringScreenState extends State<AddRecurringScreen> {
                 _category = null;
               }),
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             TextFormField(
               controller: _amountCtrl,
               keyboardType: TextInputType.number,
@@ -97,16 +98,16 @@ class _AddRecurringScreenState extends State<AddRecurringScreen> {
                 fontWeight: FontWeight.bold,
                 color: _type == 'expense' ? AppColors.expense : AppColors.income,
               ),
-              decoration: const InputDecoration(labelText: 'Amount every month', prefixText: 'Rs. '),
+              decoration: InputDecoration(labelText: tr('Amount every month'), prefixText: 'Rs. '),
               validator: (v) {
                 final n = int.tryParse(v ?? '');
-                if (n == null || n <= 0) return 'Enter an amount greater than 0';
+                if (n == null || n <= 0) return tr('Enter an amount greater than 0');
                 return null;
               },
             ),
-            const SizedBox(height: 20),
-            Text('Category', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
+            SizedBox(height: 20),
+            Text(tr('Category'), style: Theme.of(context).textTheme.titleSmall),
+            SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -114,7 +115,7 @@ class _AddRecurringScreenState extends State<AddRecurringScreen> {
                 final selected = _category == c.name;
                 return ChoiceChip(
                   avatar: Icon(c.icon, size: 18, color: selected ? Colors.white : c.color),
-                  label: Text(c.name),
+                  label: Text(trCat(c.name)),
                   selected: selected,
                   showCheckmark: false,
                   selectedColor: c.color,
@@ -128,32 +129,32 @@ class _AddRecurringScreenState extends State<AddRecurringScreen> {
             ),
             if (_showCategoryError)
               Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text('Please choose a category',
+                padding: EdgeInsets.only(top: 6),
+                child: Text(tr('Please choose a category'),
                     style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
               ),
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             DropdownButtonFormField<int>(
               value: _day,
-              decoration: const InputDecoration(labelText: 'Day of the month'),
+              decoration: InputDecoration(labelText: tr('Day of the month')),
               items: [
                 for (var d = 1; d <= 28; d++)
-                  DropdownMenuItem(value: d, child: Text('Day $d')),
+                  DropdownMenuItem(value: d, child: Text(tr('Day {0}', [d]))),
               ],
               onChanged: (v) => setState(() => _day = v ?? 1),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             TextFormField(
               controller: _noteCtrl,
               maxLength: 60,
-              decoration: const InputDecoration(labelText: 'Name (for example "Hostel rent")'),
+              decoration: InputDecoration(labelText: tr('Name (for example "Hostel rent")')),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             FilledButton.icon(
               onPressed: _saving ? null : _save,
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              icon: const Icon(Icons.check),
-              label: const Text('Save'),
+              style: FilledButton.styleFrom(minimumSize: Size.fromHeight(52)),
+              icon: Icon(Icons.check),
+              label: Text(tr('Save')),
             ),
           ],
         ),

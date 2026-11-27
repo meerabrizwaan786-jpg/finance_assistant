@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../core/constants.dart';
@@ -18,16 +19,16 @@ class HomeScreen extends StatelessWidget {
 
   String _greeting() {
     final h = DateTime.now().hour;
-    if (h < 12) return 'Good morning';
-    if (h < 17) return 'Good afternoon';
-    return 'Good evening';
+    if (h < 12) return tr('Good morning');
+    if (h < 17) return tr('Good afternoon');
+    return tr('Good evening');
   }
 
   @override
   Widget build(BuildContext context) {
     final tx = context.watch<TransactionProvider>();
     final budgets = context.watch<BudgetProvider>();
-    final name = context.watch<SettingsProvider>().name ?? 'there';
+    final name = context.watch<SettingsProvider>().name ?? tr('there');
     final now = DateTime.now();
     final monthIncome = tx.monthIncome(now);
     final monthExpense = tx.monthExpense(now);
@@ -39,58 +40,58 @@ class HomeScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(_greeting(), style: Theme.of(context).textTheme.bodyMedium),
-            Text('$name \u{1F44B}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text('$name \u{1F44B}', style: TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: 'Settings',
+            icon: Icon(Icons.settings_outlined),
+            tooltip: tr('Settings'),
             onPressed: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+                context, MaterialPageRoute(builder: (_) => SettingsScreen())),
           ),
         ],
       ),
       body: tx.loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.all(16),
               children: [
                 _BalanceCard(balance: tx.balance, month: monthLabel(now)),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: _StatCard(label: 'Income', amount: monthIncome, color: AppColors.income, icon: Icons.arrow_downward)),
-                    const SizedBox(width: 12),
-                    Expanded(child: _StatCard(label: 'Expenses', amount: monthExpense, color: AppColors.expense, icon: Icons.arrow_upward)),
+                    Expanded(child: _StatCard(label: tr('Income'), amount: monthIncome, color: AppColors.income, icon: Icons.arrow_downward)),
+                    SizedBox(width: 12),
+                    Expanded(child: _StatCard(label: tr('Expenses'), amount: monthExpense, color: AppColors.expense, icon: Icons.arrow_upward)),
                   ],
                 ),
                 if (totalBudget > 0) ...[
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   _BudgetLeftCard(spent: monthExpense, total: totalBudget),
                 ],
                 if (monthExpense > 0) ...[
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   _TopSpendingCard(totals: tx.categoryTotals(now), total: monthExpense),
                 ],
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 _AiCard(
                   onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const AiInsightsScreen())),
+                      MaterialPageRoute(builder: (_) => AiInsightsScreen())),
                 ),
-                const SizedBox(height: 12),
-                const GoalsSummaryCard(),
-                const SizedBox(height: 20),
-                Text('Recent transactions',
+                SizedBox(height: 12),
+                GoalsSummaryCard(),
+                SizedBox(height: 20),
+                Text(tr('Recent transactions'),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 if (tx.items.isEmpty)
                   EmptyState(
                     icon: Icons.receipt_long,
-                    message: 'No transactions yet.\nAdd your first one.',
-                    buttonText: 'Add transaction',
+                    message: tr('No transactions yet.\nAdd your first one.'),
+                    buttonText: tr('Add transaction'),
                     onPressed: () => Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => const AddEditTransactionScreen())),
+                        MaterialPageRoute(builder: (_) => AddEditTransactionScreen())),
                   )
                 else
                   Card(
@@ -104,17 +105,17 @@ class HomeScreen extends StatelessWidget {
                           .toList(),
                     ),
                   ),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.lock_outline, size: 14, color: Colors.grey.shade600),
-                    const SizedBox(width: 4),
-                    Text('Your data stays on this device.',
+                    SizedBox(width: 4),
+                    Text(tr('Your data stays on this device.'),
                         style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                   ],
                 ),
-                const SizedBox(height: 80),
+                SizedBox(height: 80),
               ],
             ),
     );
@@ -129,9 +130,9 @@ class _BalanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           colors: [AppColors.primary, AppColors.dark],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -141,25 +142,25 @@ class _BalanceCard extends StatelessWidget {
           BoxShadow(
             color: AppColors.dark.withValues(alpha: 0.3),
             blurRadius: 12,
-            offset: const Offset(0, 6),
+            offset: Offset(0, 6),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Text('Total Balance', style: TextStyle(color: Colors.white70)),
+              Text(tr('Total Balance'), style: TextStyle(color: Colors.white70)),
               Spacer(),
               Icon(Icons.account_balance_wallet_outlined, color: Colors.white70),
             ],
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(formatMoney(balance),
-              style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          Text(month, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
+          SizedBox(height: 6),
+          Text(month, style: TextStyle(color: Colors.white70, fontSize: 12)),
         ],
       ),
     );
@@ -177,7 +178,7 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: EdgeInsets.all(14),
         child: Row(
           children: [
             CircleAvatar(
@@ -185,12 +186,12 @@ class _StatCard extends StatelessWidget {
               backgroundColor: color.withValues(alpha: 0.15),
               child: Icon(icon, color: color, size: 18),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('$label (month)', style: const TextStyle(fontSize: 12)),
+                  Text(tr('{0} (month)', [tr(label)]), style: TextStyle(fontSize: 12)),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(formatMoney(amount),
@@ -222,26 +223,26 @@ class _BudgetLeftCard extends StatelessWidget {
             : AppColors.income;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               left >= 0
-                  ? 'Budget left this month: ${formatMoney(left)}'
-                  : 'Over budget by ${formatMoney(-left)}',
+                  ? tr('Budget left this month: {0}', [formatMoney(left)])
+                  : tr('Over budget by {0}', [formatMoney(-left)]),
               style: TextStyle(fontWeight: FontWeight.bold, color: color),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             LinearProgressIndicator(
               value: usage.clamp(0, 1).toDouble(),
               color: color,
               minHeight: 8,
               borderRadius: BorderRadius.circular(8),
             ),
-            const SizedBox(height: 4),
-            Text('${formatMoney(spent)} of ${formatMoney(total)}',
-                style: const TextStyle(fontSize: 12)),
+            SizedBox(height: 4),
+            Text(tr('{0} of {1}', [formatMoney(spent), formatMoney(total)]),
+                style: TextStyle(fontSize: 12)),
           ],
         ),
       ),
@@ -260,26 +261,26 @@ class _TopSpendingCard extends StatelessWidget {
     final top = sorted.take(3);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Top spending this month', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
+            Text(tr('Top spending this month'), style: TextStyle(fontWeight: FontWeight.bold)),
+            SizedBox(height: 12),
             for (final e in top)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: EdgeInsets.only(bottom: 10),
                 child: Column(
                   children: [
                     Row(
                       children: [
                         Icon(categoryInfo(e.key).icon, size: 18, color: categoryInfo(e.key).color),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(e.key)),
-                        Text(formatMoney(e.value), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        SizedBox(width: 8),
+                        Expanded(child: Text(trCat(e.key))),
+                        Text(formatMoney(e.value), style: TextStyle(fontWeight: FontWeight.w600)),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    SizedBox(height: 4),
                     LinearProgressIndicator(
                       value: e.value / total,
                       color: categoryInfo(e.key).color,
@@ -304,16 +305,16 @@ class _AiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: AppColors.light,
+      color: context.softBg,
       child: ListTile(
         onTap: onTap,
-        leading: const CircleAvatar(
+        leading: CircleAvatar(
           backgroundColor: AppColors.primary,
           child: Icon(Icons.auto_awesome, color: Colors.white),
         ),
-        title: const Text('AI Spending Insights', style: TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: const Text('Get personal advice on your spending'),
-        trailing: const Icon(Icons.chevron_right),
+        title: Text(tr('AI Spending Insights'), style: TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text(tr('Get personal advice on your spending')),
+        trailing: Icon(Icons.chevron_right),
       ),
     );
   }

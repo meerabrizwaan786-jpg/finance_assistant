@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
@@ -22,7 +23,7 @@ class BudgetScreen extends StatelessWidget {
     final action = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('$category budget'),
+        title: Text(tr('{0} budget', [trCat(category)])),
         content: TextField(
           controller: ctrl,
           autofocus: true,
@@ -31,13 +32,13 @@ class BudgetScreen extends StatelessWidget {
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(9),
           ],
-          decoration: const InputDecoration(labelText: 'Monthly limit', prefixText: 'Rs. '),
+          decoration: InputDecoration(labelText: tr('Monthly limit'), prefixText: 'Rs. '),
         ),
         actions: [
           if (current != null)
-            TextButton(onPressed: () => Navigator.pop(c, 'remove'), child: const Text('Remove')),
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: const Text('Save')),
+            TextButton(onPressed: () => Navigator.pop(c, 'remove'), child: Text(tr('Remove'))),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: Text(tr('Save'))),
         ],
       ),
     );
@@ -60,26 +61,26 @@ class BudgetScreen extends StatelessWidget {
     final totalSpentBudgeted = budgets.limits.keys.fold(0, (s, c) => s + (spentMap[c] ?? 0));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Budget')),
+      appBar: AppBar(title: Text(tr('Budget'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 90),
         children: [
           Card(
-            color: AppColors.light,
+            color: context.softBg,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(monthLabel(now), style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
+                  Text(monthLabel(now), style: TextStyle(fontWeight: FontWeight.bold)),
+                  SizedBox(height: 4),
                   Text(
                     totalLimit == 0
-                        ? 'Tap a category to set a monthly limit. You will get an alert at 80% and 100%.'
-                        : 'Spent ${formatMoney(totalSpentBudgeted)} of ${formatMoney(totalLimit)} budgeted',
+                        ? tr('Tap a category to set a monthly limit. You will get an alert at 80% and 100%.')
+                        : tr('Spent {0} of {1} budgeted', [formatMoney(totalSpentBudgeted), formatMoney(totalLimit)]),
                   ),
                   if (totalLimit > 0) ...[
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     LinearProgressIndicator(
                       value: (totalSpentBudgeted / totalLimit).clamp(0, 1).toDouble(),
                       color: _colorFor(totalSpentBudgeted / totalLimit),
@@ -91,7 +92,7 @@ class BudgetScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           for (final c in expenseCategories)
             _BudgetRow(
               info: c,
@@ -113,7 +114,7 @@ class _BudgetRow extends StatelessWidget {
   final Color Function(double) colorFor;
   final VoidCallback onTap;
 
-  const _BudgetRow({
+  _BudgetRow({
     required this.info,
     required this.spent,
     required this.limit,
@@ -129,7 +130,7 @@ class _BudgetRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -140,12 +141,12 @@ class _BudgetRow extends StatelessWidget {
                     backgroundColor: info.color.withValues(alpha: 0.15),
                     child: Icon(info.icon, color: info.color, size: 20),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: 12),
                   Expanded(
-                    child: Text(info.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    child: Text(trCat(info.name), style: TextStyle(fontWeight: FontWeight.bold)),
                   ),
                   if (l == null)
-                    TextButton(onPressed: onTap, child: const Text('Set limit'))
+                    TextButton(onPressed: onTap, child: Text(tr('Set limit')))
                   else
                     Text(
                       '${(spent / l * 100).round()}%',
@@ -155,28 +156,28 @@ class _BudgetRow extends StatelessWidget {
               ),
               if (l == null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4, left: 48),
-                  child: Text('Spent ${formatMoney(spent)} this month - no limit set',
-                      style: const TextStyle(fontSize: 12)),
+                  padding: EdgeInsets.only(top: 4, left: 48),
+                  child: Text(tr('Spent {0} this month - no limit set', [formatMoney(spent)]),
+                      style: TextStyle(fontSize: 12)),
                 )
               else ...[
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 LinearProgressIndicator(
                   value: (spent / l).clamp(0, 1).toDouble(),
                   color: colorFor(spent / l),
                   minHeight: 8,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 Row(
                   children: [
-                    Text('${formatMoney(spent)} of ${formatMoney(l)}',
-                        style: const TextStyle(fontSize: 12)),
-                    const Spacer(),
+                    Text(tr('{0} of {1}', [formatMoney(spent), formatMoney(l)]),
+                        style: TextStyle(fontSize: 12)),
+                    Spacer(),
                     Text(
                       spent <= l
-                          ? '${formatMoney(l - spent)} left'
-                          : 'Over by ${formatMoney(spent - l)}',
+                          ? tr('{0} left', [formatMoney(l - spent)])
+                          : tr('Over by {0}', [formatMoney(spent - l)]),
                       style: TextStyle(fontSize: 12, color: colorFor(spent / l)),
                     ),
                   ],

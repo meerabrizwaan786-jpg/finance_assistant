@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../providers/settings_provider.dart';
@@ -21,11 +22,11 @@ class _PinScreenState extends State<PinScreen> {
   String get _title {
     switch (widget.mode) {
       case PinMode.unlock:
-        return 'Enter your PIN';
+        return tr('Enter your PIN');
       case PinMode.create:
-        return _first == null ? 'Create a 4-digit PIN' : 'Confirm your PIN';
+        return _first == null ? tr('Create a 4-digit PIN') : tr('Confirm your PIN');
       case PinMode.turnOff:
-        return 'Enter PIN to turn off app lock';
+        return tr('Enter PIN to turn off app lock');
     }
   }
 
@@ -47,7 +48,7 @@ class _PinScreenState extends State<PinScreen> {
     final settings = context.read<SettingsProvider>();
     final nav = Navigator.maybeOf(context); // null on the lock screen
     final pin = _entered;
-    await Future.delayed(const Duration(milliseconds: 150));
+    await Future.delayed(Duration(milliseconds: 150));
     if (!mounted) return;
 
     switch (widget.mode) {
@@ -55,7 +56,7 @@ class _PinScreenState extends State<PinScreen> {
         if (!settings.unlock(pin)) {
           setState(() {
             _entered = '';
-            _error = 'Wrong PIN, try again';
+            _error = tr('Wrong PIN, try again');
           });
         }
       case PinMode.create:
@@ -71,7 +72,7 @@ class _PinScreenState extends State<PinScreen> {
           setState(() {
             _first = null;
             _entered = '';
-            _error = "PINs did not match. Start again.";
+            _error = tr('PINs did not match. Start again.');
           });
         }
       case PinMode.turnOff:
@@ -81,7 +82,7 @@ class _PinScreenState extends State<PinScreen> {
         } else {
           setState(() {
             _entered = '';
-            _error = 'Wrong PIN';
+            _error = tr('Wrong PIN');
           });
         }
     }
@@ -92,16 +93,16 @@ class _PinScreenState extends State<PinScreen> {
       width: 76,
       height: 76,
       child: Material(
-        color: onTap == null ? Colors.transparent : Colors.white,
-        shape: const CircleBorder(),
+        color: onTap == null ? Colors.transparent : Theme.of(context).colorScheme.surfaceContainerHighest,
+        shape: CircleBorder(),
         child: InkWell(
-          customBorder: const CircleBorder(),
+          customBorder: CircleBorder(),
           onTap: onTap,
           child: Center(
             child: icon != null
-                ? Icon(icon, color: AppColors.dark)
+                ? Icon(icon, color: context.strongText)
                 : Text(label,
-                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: AppColors.dark)),
+                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: context.strongText)),
           ),
         ),
       ),
@@ -116,28 +117,27 @@ class _PinScreenState extends State<PinScreen> {
       ['7', '8', '9'],
     ];
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: widget.mode == PinMode.unlock ? null : AppBar(),
       body: SafeArea(
         child: Column(
           children: [
-            const SizedBox(height: 40),
-            const CircleAvatar(
+            SizedBox(height: 40),
+            CircleAvatar(
               radius: 36,
               backgroundColor: AppColors.primary,
               child: Icon(Icons.lock_outline, color: Colors.white, size: 34),
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             Text(_title,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.dark)),
-            const SizedBox(height: 24),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: context.strongText)),
+            SizedBox(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(4, (i) {
                 final filled = i < _entered.length;
                 return AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  margin: const EdgeInsets.symmetric(horizontal: 10),
+                  duration: Duration(milliseconds: 150),
+                  margin: EdgeInsets.symmetric(horizontal: 10),
                   width: 18,
                   height: 18,
                   decoration: BoxDecoration(
@@ -148,24 +148,24 @@ class _PinScreenState extends State<PinScreen> {
                 );
               }),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             SizedBox(
               height: 22,
               child: _error == null
                   ? null
-                  : Text(_error!, style: const TextStyle(color: AppColors.expense)),
+                  : Text(_error!, style: TextStyle(color: AppColors.expense)),
             ),
-            const Spacer(),
+            Spacer(),
             for (final row in rows)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: EdgeInsets.symmetric(vertical: 8),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [for (final d in row) _key(d, onTap: () => _tap(d))],
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
@@ -175,7 +175,7 @@ class _PinScreenState extends State<PinScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 32),
+            SizedBox(height: 32),
           ],
         ),
       ),

@@ -1,5 +1,6 @@
 ﻿import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../core/constants.dart';
@@ -41,11 +42,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Analytics'),
+        title: Text(tr('Analytics')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-            tooltip: 'Monthly PDF report',
+            icon: Icon(Icons.picture_as_pdf_outlined),
+            tooltip: tr('Monthly PDF report'),
             onPressed: tx.inMonth(_month).isEmpty
                 ? null
                 : () => ReportService.shareMonthlyPdf(
@@ -58,69 +59,68 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 90),
         children: [
           // Month selector
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
-                icon: const Icon(Icons.chevron_left),
-                tooltip: 'Previous month',
+                icon: Icon(Icons.chevron_left),
+                tooltip: tr('Previous month'),
                 onPressed: () => _shift(-1),
               ),
               Text(monthLabel(_month),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
               IconButton(
-                icon: const Icon(Icons.chevron_right),
-                tooltip: 'Next month',
+                icon: Icon(Icons.chevron_right),
+                tooltip: tr('Next month'),
                 onPressed: _isCurrentMonth ? null : () => _shift(1),
               ),
             ],
           ),
           if (total == 0)
-            const SizedBox(
+            SizedBox(
               height: 400,
               child: EmptyState(
                 icon: Icons.pie_chart_outline,
-                message: 'No expenses in this month yet.',
+                message: tr('No expenses in this month yet.'),
               ),
             )
           else ...[
             // Summary
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Total spent'),
+                    Text(tr('Total spent')),
                     Text(formatMoney(total),
-                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.expense)),
-                    const SizedBox(height: 6),
+                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.expense)),
+                    SizedBox(height: 6),
                     _ChangeText(current: total, previous: prevTotal, prevLabel: monthLabel(prevMonth)),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                     Text(
-                      'Top category: ${sorted.first.key} '
-                      '(${(sorted.first.value / total * 100).round()}% of spending)',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      tr('Top category: {0} ({1}% of spending)', [trCat(sorted.first.key), (sorted.first.value / total * 100).round()]),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
 
             // Pie chart
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Spending by category',
+                    Text(tr('Spending by category'),
                         style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     SizedBox(
                       height: 200,
                       child: Stack(
@@ -137,7 +137,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                   color: categoryInfo(e.key).color,
                                   radius: 50,
                                   title: pct >= 6 ? '${pct.round()}%' : '',
-                                  titleStyle: const TextStyle(
+                                  titleStyle: TextStyle(
                                       color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                                 );
                               }).toList(),
@@ -146,19 +146,19 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                           Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text('Spent', style: TextStyle(fontSize: 12)),
+                              Text(tr('Spent'), style: TextStyle(fontSize: 12)),
                               Text(formatMoney(total),
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                             ],
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: 16),
                     // Legend
                     for (final e in sorted)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        padding: EdgeInsets.symmetric(vertical: 4),
                         child: Row(
                           children: [
                             Container(
@@ -167,17 +167,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               decoration: BoxDecoration(
                                   color: categoryInfo(e.key).color, shape: BoxShape.circle),
                             ),
-                            const SizedBox(width: 8),
+                            SizedBox(width: 8),
                             Icon(categoryInfo(e.key).icon, size: 18, color: categoryInfo(e.key).color),
-                            const SizedBox(width: 6),
-                            Expanded(child: Text(e.key)),
+                            SizedBox(width: 6),
+                            Expanded(child: Text(trCat(e.key))),
                             Text(formatMoney(e.value),
-                                style: const TextStyle(fontWeight: FontWeight.w600)),
+                                style: TextStyle(fontWeight: FontWeight.w600)),
                             SizedBox(
                               width: 48,
                               child: Text('${(e.value / total * 100).round()}%',
                                   textAlign: TextAlign.right,
-                                  style: const TextStyle(fontSize: 12)),
+                                  style: TextStyle(fontSize: 12)),
                             ),
                           ],
                         ),
@@ -186,30 +186,30 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
 
             // Bar chart
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Spending per day',
+                    Text(tr('Spending per day'),
                         style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 16),
+                    SizedBox(height: 16),
                     SizedBox(height: 180, child: _DailyBarChart(month: _month, daily: tx.dailyTotals(_month))),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             FilledButton.tonalIcon(
               onPressed: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const AiInsightsScreen())),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-              icon: const Icon(Icons.auto_awesome),
-              label: const Text('Get AI insights'),
+                  context, MaterialPageRoute(builder: (_) => AiInsightsScreen())),
+              style: FilledButton.styleFrom(minimumSize: Size.fromHeight(50)),
+              icon: Icon(Icons.auto_awesome),
+              label: Text(tr('Get AI insights')),
             ),
           ],
         ],
@@ -227,8 +227,8 @@ class _ChangeText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (previous == 0) {
-      return Text('No spending recorded in $prevLabel',
-          style: const TextStyle(fontSize: 12));
+      return Text(tr('No spending recorded in {0}', [prevLabel]),
+          style: TextStyle(fontSize: 12));
     }
     final change = (current - previous) / previous * 100;
     final up = change >= 0;
@@ -236,10 +236,10 @@ class _ChangeText extends StatelessWidget {
     return Row(
       children: [
         Icon(up ? Icons.trending_up : Icons.trending_down, color: color, size: 18),
-        const SizedBox(width: 4),
+        SizedBox(width: 4),
         Expanded(
           child: Text(
-            '${change.abs().round()}% ${up ? 'more' : 'less'} than $prevLabel',
+            up ? tr('{0}% more than {1}', [change.abs().round(), prevLabel]) : tr('{0}% less than {1}', [change.abs().round(), prevLabel]),
             style: TextStyle(color: color, fontSize: 13),
           ),
         ),
@@ -275,11 +275,11 @@ class _DailyBarChart extends StatelessWidget {
                 final d = value.toInt();
                 if (d == 1 || d % 5 == 0) {
                   return Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text('$d', style: const TextStyle(fontSize: 10)),
+                    padding: EdgeInsets.only(top: 4),
+                    child: Text('$d', style: TextStyle(fontSize: 10)),
                   );
                 }
-                return const SizedBox.shrink();
+                return SizedBox.shrink();
               },
             ),
           ),
@@ -287,8 +287,8 @@ class _DailyBarChart extends StatelessWidget {
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
             getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
-              'Day ${group.x}\n${formatMoney(rod.toY.toInt())}',
-              const TextStyle(color: Colors.white, fontSize: 12),
+              '${tr('Day {0}', [group.x])}\n${formatMoney(rod.toY.toInt())}',
+              TextStyle(color: Colors.white, fontSize: 12),
             ),
           ),
         ),

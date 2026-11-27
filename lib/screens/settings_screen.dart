@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_theme.dart';
@@ -18,15 +19,15 @@ class SettingsScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Your name'),
+        title: Text(tr('Your name')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Save'))),
         ],
       ),
     );
@@ -45,7 +46,7 @@ class SettingsScreen extends StatelessWidget {
     );
     if (changed == true) {
       messenger.showSnackBar(SnackBar(
-        content: Text(turnOn ? 'App lock turned on' : 'App lock turned off'),
+        content: Text(turnOn ? tr('App lock turned on') : tr('App lock turned off')),
       ));
     }
   }
@@ -54,11 +55,11 @@ class SettingsScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
+        title: Text(tr(title)),
+        content: Text(tr(body)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(action)),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr(action))),
         ],
       ),
     );
@@ -70,7 +71,7 @@ class SettingsScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     await insertDemoData();
     await tx.load();
-    messenger.showSnackBar(const SnackBar(content: Text('Demo data added')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('Demo data added'))));
   }
 
   Future<void> _clearAll(BuildContext context) async {
@@ -78,7 +79,7 @@ class SettingsScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     if (!await _confirm(context, 'Delete all transactions?', 'This cannot be undone.', 'Delete all')) return;
     await tx.clearAll();
-    messenger.showSnackBar(const SnackBar(content: Text('All transactions deleted')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('All transactions deleted'))));
   }
 
   Future<void> _resetAlerts(BuildContext context) async {
@@ -88,7 +89,7 @@ class SettingsScreen extends StatelessWidget {
     for (final k in keys) {
       await prefs.remove(k);
     }
-    messenger.showSnackBar(const SnackBar(content: Text('Budget alerts will show again')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('Budget alerts will show again'))));
   }
 
   @override
@@ -96,81 +97,106 @@ class SettingsScreen extends StatelessWidget {
     final settings = context.watch<SettingsProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(tr('Settings'))),
       body: ListView(
         children: [
-          const _Header('Profile'),
+          _Header('Profile'),
           ListTile(
-            leading: const Icon(Icons.person_outline),
-            title: const Text('Name'),
+            leading: Icon(Icons.person_outline),
+            title: Text(tr('Name')),
             subtitle: Text(settings.name ?? ''),
-            trailing: const Icon(Icons.edit),
+            trailing: Icon(Icons.edit),
             onTap: () => _editName(context),
           ),
-          const _Header('Planning'),
+          _Header('Appearance'),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: SegmentedButton<ThemeMode>(
+              segments: [
+                ButtonSegment(value: ThemeMode.system, label: Text(tr('System')), icon: Icon(Icons.brightness_auto)),
+                ButtonSegment(value: ThemeMode.light, label: Text(tr('Light')), icon: Icon(Icons.light_mode)),
+                ButtonSegment(value: ThemeMode.dark, label: Text(tr('Dark')), icon: Icon(Icons.dark_mode)),
+              ],
+              selected: {settings.themeMode},
+              onSelectionChanged: (s) => settings.setThemeMode(s.first),
+            ),
+          ),
+          _Header('Language'),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: SegmentedButton<String>(
+              segments: [
+                ButtonSegment(value: 'en', label: Text('English')),
+                ButtonSegment(value: 'ur', label: Text('اردو')),
+              ],
+              selected: {settings.language},
+              onSelectionChanged: (s) => settings.setLanguage(s.first),
+            ),
+          ),
+          _Header('Planning'),
           ListTile(
-            leading: const Icon(Icons.autorenew),
-            title: const Text('Recurring transactions'),
-            subtitle: const Text('Rent, fees, salary or subscriptions added every month'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecurringScreen())),
+            leading: Icon(Icons.autorenew),
+            title: Text(tr('Recurring transactions')),
+            subtitle: Text(tr('Rent, fees, salary or subscriptions added every month')),
+            trailing: Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RecurringScreen())),
           ),
           ListTile(
-            leading: const Icon(Icons.flag_outlined),
-            title: const Text('Savings goals'),
-            subtitle: const Text('Save towards things you want'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GoalsScreen())),
+            leading: Icon(Icons.flag_outlined),
+            title: Text(tr('Savings goals')),
+            subtitle: Text(tr('Save towards things you want')),
+            trailing: Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => GoalsScreen())),
           ),
-          const _Header('Security'),
+          _Header('Security'),
           SwitchListTile(
-            secondary: const Icon(Icons.pin_outlined),
-            title: const Text('App lock (PIN)'),
-            subtitle: const Text('Ask for a 4-digit PIN when the app opens'),
+            secondary: Icon(Icons.pin_outlined),
+            title: Text(tr('App lock (PIN)')),
+            subtitle: Text(tr('Ask for a 4-digit PIN when the app opens')),
             value: settings.pinEnabled,
             onChanged: (v) => _togglePin(context, v),
           ),
-          const _Header('Data'),
+          _Header('Data'),
           ListTile(
-            leading: const Icon(Icons.dataset_outlined),
-            title: const Text('Load demo data'),
-            subtitle: const Text('Adds sample transactions for 2 months'),
+            leading: Icon(Icons.dataset_outlined),
+            title: Text(tr('Load demo data')),
+            subtitle: Text(tr('Adds sample transactions for 2 months')),
             onTap: () => _loadDemo(context),
           ),
           ListTile(
-            leading: const Icon(Icons.notifications_active_outlined),
-            title: const Text('Reset budget alerts'),
-            subtitle: const Text('Show 80% and 100% alerts again this month'),
+            leading: Icon(Icons.notifications_active_outlined),
+            title: Text(tr('Reset budget alerts')),
+            subtitle: Text(tr('Show 80% and 100% alerts again this month')),
             onTap: () => _resetAlerts(context),
           ),
           ListTile(
-            leading: const Icon(Icons.delete_forever_outlined, color: AppColors.expense),
-            title: const Text('Clear all transactions', style: TextStyle(color: AppColors.expense)),
+            leading: Icon(Icons.delete_forever_outlined, color: AppColors.expense),
+            title: Text(tr('Clear all transactions'), style: TextStyle(color: AppColors.expense)),
             onTap: () => _clearAll(context),
           ),
-          const _Header('Privacy'),
-          const ListTile(
+          _Header('Privacy'),
+          ListTile(
             leading: Icon(Icons.lock_outline),
-            title: Text('Your data stays on this device'),
-            subtitle: Text(
+            title: Text(tr('Your data stays on this device')),
+            subtitle: Text(tr(
                 'All transactions and budgets are stored locally in SQLite. '
                 'When you ask for AI insights, only monthly totals by category are sent. '
                 'Notes and single transactions never leave the phone. '
-                'Your PIN is stored only as a secure hash.'),
+                'Your PIN is stored only as a secure hash.')),
           ),
-          const ListTile(
+          ListTile(
             leading: Icon(Icons.info_outline),
-            title: Text('Not financial advice'),
-            subtitle: Text('AI insights are general guidance for learning and budgeting.'),
+            title: Text(tr('Not financial advice')),
+            subtitle: Text(tr('AI insights are general guidance for learning and budgeting.')),
           ),
-          const _Header('About'),
-          const ListTile(
+          _Header('About'),
+          ListTile(
             leading: Icon(Icons.trending_up),
-            title: Text('AI-Powered Personal Finance Assistant'),
-            subtitle: Text('Version 1.0.0\nBuilt with Flutter, SQLite, Provider and the Claude API'),
+            title: Text(tr('AI-Powered Personal Finance Assistant')),
+            subtitle: Text(tr('Version 1.0.0\nBuilt with Flutter, SQLite, Provider and the Claude API')),
             isThreeLine: true,
           ),
-          const SizedBox(height: 24),
+          SizedBox(height: 24),
         ],
       ),
     );
@@ -184,9 +210,9 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-      child: Text(text.toUpperCase(),
-          style: const TextStyle(
+      padding: EdgeInsets.fromLTRB(16, 20, 16, 4),
+      child: Text(tr(text).toUpperCase(),
+          style: TextStyle(
               fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 1)),
     );
   }

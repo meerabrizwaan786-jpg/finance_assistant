@@ -1,6 +1,7 @@
 ﻿import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+import '../core/strings.dart';
 
 class AiException implements Exception {
   final String message;
@@ -83,15 +84,19 @@ Do not give investment advice and do not invent data.
         .trim();
   }
 
+  static const _urduInsights =
+      '\nWrite the three headings exactly in English as shown above, '
+      'but write everything else in simple Urdu using Urdu script.';
+
   Future<String> getInsights(Map<String, dynamic> summary) => _send(
         messages: [
-          {'role': 'user', 'content': '$_insightsPrompt\n\n${jsonEncode(summary)}'}
+          {'role': 'user', 'content': '$_insightsPrompt${S.urdu ? _urduInsights : ''}\n\n${jsonEncode(summary)}'}
         ],
       );
 
   /// history = previous messages, starting with a user message and alternating.
   Future<String> ask(Map<String, dynamic> summary, List<Map<String, String>> history) => _send(
-        system: '$_chatPrompt\n\nSpending summary:\n${jsonEncode(summary)}',
+        system: '$_chatPrompt${S.urdu ? '\nReply in simple Urdu using Urdu script.' : ''}\n\nSpending summary:\n${jsonEncode(summary)}',
         messages: history,
         maxTokens: 400,
       );

@@ -10,6 +10,13 @@ class AppColors {
   static const warning = Color(0xFFEF6C00);
 }
 
+/// Colours that change between light and dark mode.
+extension AppThemeColors on BuildContext {
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+  Color get softBg => isDark ? const Color(0xFF1B3A36) : AppColors.light;
+  Color get strongText => isDark ? const Color(0xFF80CBC4) : AppColors.dark;
+}
+
 class AppTheme {
   static ThemeData get lightTheme => ThemeData(
         useMaterial3: true,
@@ -30,6 +37,23 @@ class AppTheme {
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+
+  static ThemeData get darkTheme => ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: AppColors.primary,
+          brightness: Brightness.dark,
+        ),
+        appBarTheme: const AppBarTheme(elevation: 0),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),
       );

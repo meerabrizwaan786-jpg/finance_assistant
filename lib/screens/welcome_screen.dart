@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../providers/settings_provider.dart';
@@ -23,7 +24,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   void _start() {
     final name = _ctrl.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Please enter your name');
+      setState(() => _error = tr('Please enter your name'));
       return;
     }
     context.read<SettingsProvider>().setName(name);
@@ -33,7 +34,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [AppColors.primary, AppColors.dark],
             begin: Alignment.topCenter,
@@ -43,32 +44,32 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(24),
               child: Column(
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     radius: 44,
                     backgroundColor: Colors.white,
                     child: Icon(Icons.trending_up, color: AppColors.primary, size: 44),
                   ),
-                  const SizedBox(height: 20),
-                  const Text('Finance Assistant',
+                  SizedBox(height: 20),
+                  Text(tr('Finance Assistant'),
                       style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Track spending, stay on budget and get smart AI advice.',
+                  SizedBox(height: 8),
+                  Text(
+                    tr('Track spending, stay on budget and get smart AI advice.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white70, fontSize: 15),
                   ),
-                  const SizedBox(height: 28),
-                  const _Feature(icon: Icons.receipt_long, text: 'Record income and expenses in seconds'),
-                  const _Feature(icon: Icons.pie_chart, text: 'See where your money goes'),
-                  const _Feature(icon: Icons.savings, text: 'Set budgets and get alerts'),
-                  const _Feature(icon: Icons.auto_awesome, text: 'Get personal AI spending insights'),
-                  const SizedBox(height: 28),
+                  SizedBox(height: 28),
+                  _Feature(icon: Icons.receipt_long, text: tr('Record income and expenses in seconds')),
+                  _Feature(icon: Icons.pie_chart, text: tr('See where your money goes')),
+                  _Feature(icon: Icons.savings, text: tr('Set budgets and get alerts')),
+                  _Feature(icon: Icons.auto_awesome, text: tr('Get personal AI spending insights')),
+                  SizedBox(height: 28),
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(16),
                       child: Column(
                         children: [
                           TextField(
@@ -77,28 +78,28 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             textInputAction: TextInputAction.done,
                             onSubmitted: (_) => _start(),
                             decoration: InputDecoration(
-                              labelText: 'What should we call you?',
-                              prefixIcon: const Icon(Icons.person_outline),
+                              labelText: tr('What should we call you?'),
+                              prefixIcon: Icon(Icons.person_outline),
                               errorText: _error,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          SizedBox(height: 12),
                           FilledButton(
                             onPressed: _start,
-                            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                            child: const Text('Get started'),
+                            style: FilledButton.styleFrom(minimumSize: Size.fromHeight(50)),
+                            child: Text(tr('Get started')),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  const Row(
+                  SizedBox(height: 12),
+                  Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(Icons.lock_outline, size: 14, color: Colors.white70),
                       SizedBox(width: 4),
-                      Text('Your data stays on this device.',
+                      Text(tr('Your data stays on this device.'),
                           style: TextStyle(color: Colors.white70, fontSize: 12)),
                     ],
                   ),
@@ -120,7 +121,7 @@ class _Feature extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
           CircleAvatar(
@@ -128,8 +129,8 @@ class _Feature extends StatelessWidget {
             backgroundColor: Colors.white24,
             child: Icon(icon, color: Colors.white, size: 18),
           ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 15))),
+          SizedBox(width: 12),
+          Expanded(child: Text(text, style: TextStyle(color: Colors.white, fontSize: 15))),
         ],
       ),
     );

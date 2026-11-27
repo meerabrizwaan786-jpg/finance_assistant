@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../providers/budget_provider.dart';
@@ -38,7 +39,7 @@ class _AskAiScreenState extends State<AskAiScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
         _scroll.animateTo(_scroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+            duration: Duration(milliseconds: 300), curve: Curves.easeOut);
       }
     });
   }
@@ -76,8 +77,8 @@ class _AskAiScreenState extends State<AskAiScreen> {
       _ctrl.text = q; // keep the question so the user can try again
       messenger.showSnackBar(SnackBar(
         content: Text(e is AiException
-            ? e.message
-            : 'Could not reach the AI. Check your internet and try again.'),
+            ? tr(e.message)
+            : tr('Could not reach the AI. Check your internet and try again.')),
       ));
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -91,23 +92,23 @@ class _AskAiScreenState extends State<AskAiScreen> {
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.all(12),
+        margin: EdgeInsets.symmetric(vertical: 4),
+        padding: EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isUser ? AppColors.primary : Colors.white,
+          color: isUser ? AppColors.primary : Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
+            topLeft: Radius.circular(16),
+            topRight: Radius.circular(16),
             bottomLeft: Radius.circular(isUser ? 16 : 4),
             bottomRight: Radius.circular(isUser ? 4 : 16),
           ),
           boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2)),
+            BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: Offset(0, 2)),
           ],
         ),
         child: SelectableText(
           m.text,
-          style: TextStyle(color: isUser ? Colors.white : Colors.black87, height: 1.4),
+          style: TextStyle(color: isUser ? Colors.white : Theme.of(context).colorScheme.onSurface, height: 1.4),
         ),
       ),
     );
@@ -115,23 +116,23 @@ class _AskAiScreenState extends State<AskAiScreen> {
 
   Widget _intro() {
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(24),
       children: [
-        const SizedBox(height: 24),
-        const CircleAvatar(
+        SizedBox(height: 24),
+        CircleAvatar(
           radius: 36,
-          backgroundColor: AppColors.light,
+          backgroundColor: context.softBg,
           child: Icon(Icons.auto_awesome, color: AppColors.primary, size: 34),
         ),
-        const SizedBox(height: 16),
-        const Text('Ask anything about your spending',
+        SizedBox(height: 16),
+        Text(tr('Ask anything about your spending'),
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.dark)),
-        const SizedBox(height: 8),
-        Text('Answers are based on your monthly totals. Notes and single transactions are never sent.',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.strongText)),
+        SizedBox(height: 8),
+        Text(tr('Answers are based on your monthly totals. Notes and single transactions are never sent.'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-        const SizedBox(height: 24),
+        SizedBox(height: 24),
         Wrap(
           alignment: WrapAlignment.center,
           spacing: 8,
@@ -139,9 +140,9 @@ class _AskAiScreenState extends State<AskAiScreen> {
           children: [
             for (final s in _suggestions)
               ActionChip(
-                avatar: const Icon(Icons.chat_bubble_outline, size: 16),
-                label: Text(s),
-                onPressed: () => _send(s),
+                avatar: Icon(Icons.chat_bubble_outline, size: 16),
+                label: Text(tr(s)),
+                onPressed: () => _send(tr(s)),
               ),
           ],
         ),
@@ -153,12 +154,12 @@ class _AskAiScreenState extends State<AskAiScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ask AI'),
+        title: Text(tr('Ask AI')),
         actions: [
           if (_messages.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: 'New chat',
+              icon: Icon(Icons.refresh),
+              tooltip: tr('New chat'),
               onPressed: _loading ? null : () => setState(_messages.clear),
             ),
         ],
@@ -170,11 +171,11 @@ class _AskAiScreenState extends State<AskAiScreen> {
                 ? _intro()
                 : ListView(
                     controller: _scroll,
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.all(16),
                     children: [
                       for (final m in _messages) _bubble(m),
                       if (_loading)
-                        const Align(
+                        Align(
                           alignment: Alignment.centerLeft,
                           child: Padding(
                             padding: EdgeInsets.all(12),
@@ -183,7 +184,7 @@ class _AskAiScreenState extends State<AskAiScreen> {
                               children: [
                                 SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                                 SizedBox(width: 10),
-                                Text('Thinking...'),
+                                Text(tr('Thinking...')),
                               ],
                             ),
                           ),
@@ -194,7 +195,7 @@ class _AskAiScreenState extends State<AskAiScreen> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
               child: Row(
                 children: [
                   Expanded(
@@ -204,17 +205,17 @@ class _AskAiScreenState extends State<AskAiScreen> {
                       onSubmitted: _send,
                       minLines: 1,
                       maxLines: 3,
-                      decoration: const InputDecoration(
-                        hintText: 'Ask a question...',
+                      decoration: InputDecoration(
+                        hintText: tr('Ask a question...'),
                         isDense: true,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   IconButton.filled(
                     onPressed: _loading ? null : () => _send(_ctrl.text),
-                    icon: const Icon(Icons.send),
-                    tooltip: 'Send',
+                    icon: Icon(Icons.send),
+                    tooltip: tr('Send'),
                   ),
                 ],
               ),

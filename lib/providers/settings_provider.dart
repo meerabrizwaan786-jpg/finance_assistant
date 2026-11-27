@@ -1,13 +1,18 @@
 ﻿import 'dart:convert';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/strings.dart';
 
 class SettingsProvider extends ChangeNotifier {
   String? name;
   String? _pinHash;
   bool loaded = false;
   bool unlocked = false;
+  ThemeMode themeMode = ThemeMode.system;
+  String language = 'en'; // 'en' or 'ur'
+
+  bool get isUrdu => language == 'ur';
 
   bool get pinEnabled => _pinHash != null;
   bool get isLocked => loaded && pinEnabled && !unlocked;
@@ -16,6 +21,9 @@ class SettingsProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     name = prefs.getString('user_name');
     _pinHash = prefs.getString('pin_hash');
+    themeMode = ThemeMode.values[prefs.getInt('theme_mode') ?? 0];
+    language = prefs.getString('language') ?? 'en';
+    S.urdu = isUrdu;
     loaded = true;
     notifyListeners();
   }
@@ -24,6 +32,21 @@ class SettingsProvider extends ChangeNotifier {
     name = value.trim();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('user_name', name!);
+    notifyListeners();
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode = mode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('theme_mode', mode.index);
+    notifyListeners();
+  }
+
+  Future<void> setLanguage(String code) async {
+    language = code;
+    S.urdu = isUrdu;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('language', code);
     notifyListeners();
   }
 

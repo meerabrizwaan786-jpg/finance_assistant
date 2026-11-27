@@ -1,13 +1,14 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../core/constants.dart';
 import '../core/formatters.dart';
 import '../models/transaction.dart';
 import '../providers/transaction_provider.dart';
+import '../services/export_service.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/transaction_tile.dart';
-import '../services/export_service.dart';
 import 'add_edit_transaction_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -35,8 +36,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(d.year, d.month, d.day);
     final diff = today.difference(day).inDays;
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Yesterday';
+    if (diff == 0) return tr('Today');
+    if (diff == 1) return tr('Yesterday');
     return formatDate(d);
   }
 
@@ -62,10 +63,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     provider.delete(t);
     messenger.clearSnackBars();
     messenger.showSnackBar(SnackBar(
-      content: const Text('Transaction deleted'),
-      duration: const Duration(seconds: 4),
+      content: Text(tr('Transaction deleted')),
+      duration: Duration(seconds: 4),
       action: SnackBarAction(
-        label: 'UNDO',
+        label: tr('UNDO'),
         onPressed: () async {
           await provider.restore(t);
           if (mounted) setState(() => _hidden.remove(t.id));
@@ -89,23 +90,32 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final filtersActive = _query.isNotEmpty || _type != 'all' || _category != null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('History'), actions: [IconButton(icon: const Icon(Icons.ios_share), tooltip: 'Export CSV', onPressed: filtered.isEmpty ? null : () => ExportService.shareCsv(filtered))]),
+      appBar: AppBar(
+        title: Text(tr('History')),
+        actions: [
+          IconButton(
+            icon: Icon(Icons.ios_share),
+            tooltip: tr('Export CSV'),
+            onPressed: filtered.isEmpty ? null : () => ExportService.shareCsv(filtered),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           // Search bar
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _query = v.trim()),
               decoration: InputDecoration(
-                hintText: 'Search notes or categories',
-                prefixIcon: const Icon(Icons.search),
+                hintText: tr('Search notes or categories'),
+                prefixIcon: Icon(Icons.search),
                 isDense: true,
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(
-                        icon: const Icon(Icons.clear),
+                        icon: Icon(Icons.clear),
                         onPressed: () {
                           _searchCtrl.clear();
                           setState(() => _query = '');
@@ -119,13 +129,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
             height: 44,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: EdgeInsets.symmetric(horizontal: 16),
               children: [
-                for (final option in const ['all', 'income', 'expense'])
+                for (final option in ['all', 'income', 'expense'])
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: Text(option[0].toUpperCase() + option.substring(1)),
+                      label: Text(tr(option[0].toUpperCase() + option.substring(1))),
                       selected: _type == option,
                       onSelected: (_) => setState(() {
                         _type = option;
@@ -141,16 +151,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
             height: 44,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: EdgeInsets.symmetric(horizontal: 16),
               children: allCategories
                   .where((c) =>
                       _type == 'all' ||
                       (_type == 'expense' ? expenseCategories.contains(c) : incomeCategories.contains(c)))
                   .map((c) => Padding(
-                        padding: const EdgeInsets.only(right: 8),
+                        padding: EdgeInsets.only(right: 8),
                         child: FilterChip(
                           avatar: Icon(c.icon, size: 16, color: c.color),
-                          label: Text(c.name),
+                          label: Text(trCat(c.name)),
                           selected: _category == c.name,
                           onSelected: (sel) => setState(() => _category = sel ? c.name : null),
                         ),
@@ -158,16 +168,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   .toList(),
             ),
           ),
-          const Divider(height: 1),
+          Divider(height: 1),
           // List
           Expanded(
             child: filtered.isEmpty
                 ? EmptyState(
                     icon: filtersActive ? Icons.search_off : Icons.receipt_long,
                     message: filtersActive
-                        ? 'No transactions match your search or filters.'
-                        : 'No transactions yet.\nTap + to add your first one.',
-                    buttonText: filtersActive ? 'Clear filters' : null,
+                        ? tr('No transactions match your search or filters.')
+                        : tr('No transactions yet.\nTap + to add your first one.'),
+                    buttonText: filtersActive ? tr('Clear filters') : null,
                     onPressed: filtersActive
                         ? () {
                             _searchCtrl.clear();
@@ -180,7 +190,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         : null,
                   )
                 : ListView(
-                    padding: const EdgeInsets.only(bottom: 90),
+                    padding: EdgeInsets.only(bottom: 90),
                     children: [
                       for (final entry in groups.entries) ...[
                         _DayHeader(
@@ -194,8 +204,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             background: Container(
                               color: AppColors.expense,
                               alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(right: 24),
-                              child: const Icon(Icons.delete, color: Colors.white),
+                              padding: EdgeInsets.only(right: 24),
+                              child: Icon(Icons.delete, color: Colors.white),
                             ),
                             onDismissed: (_) => _delete(t),
                             child: TransactionTile(
@@ -224,12 +234,12 @@ class _DayHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.light,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      color: context.softBg,
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Row(
         children: [
-          Text(label, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.dark)),
-          const Spacer(),
+          Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: context.strongText)),
+          Spacer(),
           Text(
             '${net >= 0 ? '+' : '-'} ${formatMoney(net.abs())}',
             style: TextStyle(

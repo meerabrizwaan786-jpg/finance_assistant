@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:provider/provider.dart';
 import '../providers/recurring_provider.dart';
 import '../providers/transaction_provider.dart';
@@ -40,7 +41,7 @@ class _MainShellState extends State<MainShell> {
     if (added > 0) {
       await tx.load();
       messenger.showSnackBar(SnackBar(
-        content: Text('Added $added recurring transaction${added == 1 ? '' : 's'} for this month'),
+        content: Text(tr('Added {0} recurring transaction(s) for this month', [added])),
       ));
     }
   }
@@ -50,21 +51,21 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       body: IndexedStack(index: _index, children: _screens),
       floatingActionButton: FloatingActionButton(
-        tooltip: 'Add transaction',
+        tooltip: tr('Add transaction'),
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const AddEditTransactionScreen()),
+          MaterialPageRoute(builder: (_) => AddEditTransactionScreen()),
         ),
-        child: const Icon(Icons.add),
+        child: Icon(Icons.add),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'History'),
-          NavigationDestination(icon: Icon(Icons.pie_chart_outline), selectedIcon: Icon(Icons.pie_chart), label: 'Analytics'),
-          NavigationDestination(icon: Icon(Icons.savings_outlined), selectedIcon: Icon(Icons.savings), label: 'Budget'),
+        destinations: [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: tr('Home')),
+          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: tr('History')),
+          NavigationDestination(icon: Icon(Icons.pie_chart_outline), selectedIcon: Icon(Icons.pie_chart), label: tr('Analytics')),
+          NavigationDestination(icon: Icon(Icons.savings_outlined), selectedIcon: Icon(Icons.savings), label: tr('Budget')),
         ],
       ),
     );

@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import '../core/app_theme.dart';
 
 class EmptyState extends StatelessWidget {
@@ -7,7 +8,7 @@ class EmptyState extends StatelessWidget {
   final String? buttonText;
   final VoidCallback? onPressed;
 
-  const EmptyState({
+  EmptyState({
     super.key,
     required this.icon,
     required this.message,
@@ -19,17 +20,17 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 64, color: AppColors.primary.withValues(alpha: 0.4)),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Text(message,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyLarge),
             if (buttonText != null) ...[
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               FilledButton(onPressed: onPressed, child: Text(buttonText!)),
             ],
           ],

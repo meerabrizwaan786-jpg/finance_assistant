@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'core/app_theme.dart';
 import 'providers/budget_provider.dart';
@@ -15,6 +16,7 @@ import 'screens/welcome_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: '.env');
+  await initializeDateFormatting(); // month names in English and Urdu
   runApp(
     MultiProvider(
       providers: [
@@ -76,17 +78,24 @@ class _FinanceAppState extends State<FinanceApp> with WidgetsBindingObserver {
       home = const MainShell();
     }
     return MaterialApp(
+      // A new key rebuilds every screen when the language changes
+      key: ValueKey(settings.language),
       title: 'Finance Assistant',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: settings.themeMode,
       home: home,
-      // The lock screen covers everything, including open pages
-      builder: (context, child) => Stack(
-        children: [
-          child ?? const SizedBox(),
-          if (settings.isLocked)
-            const Positioned.fill(child: PinScreen(mode: PinMode.unlock)),
-        ],
+      // Urdu is written right to left; the lock screen covers everything
+      builder: (context, child) => Directionality(
+        textDirection: settings.isUrdu ? TextDirection.rtl : TextDirection.ltr,
+        child: Stack(
+          children: [
+            child ?? const SizedBox(),
+            if (settings.isLocked)
+              const Positioned.fill(child: PinScreen(mode: PinMode.unlock)),
+          ],
+        ),
       ),
     );
   }

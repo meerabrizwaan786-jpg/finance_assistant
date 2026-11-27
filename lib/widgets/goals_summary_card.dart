@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../core/formatters.dart';
@@ -13,19 +14,19 @@ class GoalsSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final goals = context.watch<GoalsProvider>().goals;
     void open() => Navigator.push(
-        context, MaterialPageRoute(builder: (_) => const GoalsScreen()));
+        context, MaterialPageRoute(builder: (_) => GoalsScreen()));
 
     if (goals.isEmpty) {
       return Card(
         child: ListTile(
           onTap: open,
-          leading: const CircleAvatar(
-            backgroundColor: AppColors.light,
+          leading: CircleAvatar(
+            backgroundColor: context.softBg,
             child: Icon(Icons.flag_outlined, color: AppColors.primary),
           ),
-          title: const Text('Savings goals', style: TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: const Text('Save for something, like a new laptop'),
-          trailing: const Icon(Icons.chevron_right),
+          title: Text(tr('Savings goals'), style: TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(tr('Save for something, like a new laptop')),
+          trailing: Icon(Icons.chevron_right),
         ),
       );
     }
@@ -35,21 +36,21 @@ class GoalsSummaryCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: open,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Text('Savings goals', style: TextStyle(fontWeight: FontWeight.bold)),
+                  Text(tr('Savings goals'), style: TextStyle(fontWeight: FontWeight.bold)),
                   Spacer(),
                   Icon(Icons.chevron_right),
                 ],
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               for (final g in goals.take(2))
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: EdgeInsets.only(bottom: 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -57,10 +58,10 @@ class GoalsSummaryCard extends StatelessWidget {
                         children: [
                           Expanded(child: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
                           Text('${formatMoney(g.saved)} / ${formatMoney(g.target)}',
-                              style: const TextStyle(fontSize: 12)),
+                              style: TextStyle(fontSize: 12)),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: 4),
                       LinearProgressIndicator(
                         value: g.progress,
                         minHeight: 6,

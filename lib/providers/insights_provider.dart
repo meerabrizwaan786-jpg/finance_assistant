@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/formatters.dart';
+import '../core/strings.dart';
 import '../services/ai_service.dart';
 import 'budget_provider.dart';
 import 'transaction_provider.dart';
@@ -33,7 +34,7 @@ class InsightsProvider extends ChangeNotifier {
     final now = DateTime.now();
     final prev = DateTime(now.year, now.month - 1);
     return {
-      'period': monthLabel(now),
+      'period': monthLabel(now, english: true),
       'currency': 'PKR',
       'day_of_month': now.day,
       'days_in_month': DateTime(now.year, now.month + 1, 0).day,
@@ -55,20 +56,20 @@ class InsightsProvider extends ChangeNotifier {
     final spent = tx.monthExpense(now);
     final income = tx.monthIncome(now);
     if (spent == 0) {
-      return ['No expenses recorded this month yet. Add a few to get tips.'];
+      return [tr('No expenses recorded this month yet. Add a few to get tips.')];
     }
 
     final tips = <String>[];
     final sorted = totals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final top = sorted.first;
-    tips.add('Your highest spending is ${top.key}: ${formatMoney(top.value)} '
-        '(${(top.value / spent * 100).round()}% of expenses).');
+    tips.add(tr('Your highest spending is {0}: {1} ({2}% of expenses).',
+        [trCat(top.key), formatMoney(top.value), (top.value / spent * 100).round()]));
 
     if (income > 0) {
       final saved = income - spent;
       tips.add(saved >= 0
-          ? 'You have saved ${formatMoney(saved)} (${(saved / income * 100).round()}% of income) this month.'
-          : 'You spent ${formatMoney(-saved)} more than you earned this month.');
+          ? tr('You have saved {0} ({1}% of income) this month.', [formatMoney(saved), (saved / income * 100).round()])
+          : tr('You spent {0} more than you earned this month.', [formatMoney(-saved)]));
     }
 
     final prevTotals = tx.categoryTotals(prev);
@@ -82,15 +83,15 @@ class InsightsProvider extends ChangeNotifier {
       }
     }
     if (biggest != null && prevTotals.isNotEmpty) {
-      tips.add('$biggest spending is up by ${formatMoney(biggestRise)} compared with last month.');
+      tips.add(tr('{0} spending is up by {1} compared with last month.', [trCat(biggest), formatMoney(biggestRise)]));
     }
 
     for (final e in budgets.limits.entries) {
       final s = totals[e.key] ?? 0;
       if (s >= e.value) {
-        tips.add('${e.key} is over budget (${formatMoney(s)} of ${formatMoney(e.value)}).');
+        tips.add(tr('{0} is over budget ({1} of {2}).', [trCat(e.key), formatMoney(s), formatMoney(e.value)]));
       } else if (s >= e.value * 0.8) {
-        tips.add('${e.key} has used ${(s / e.value * 100).round()}% of its budget.');
+        tips.add(tr('{0} has used {1}% of its budget.', [trCat(e.key), (s / e.value * 100).round()]));
       }
     }
     return tips;

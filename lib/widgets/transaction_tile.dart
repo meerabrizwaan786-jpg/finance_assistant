@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import '../core/app_theme.dart';
 import '../core/constants.dart';
 import '../core/formatters.dart';
@@ -20,9 +21,9 @@ class TransactionTile extends StatelessWidget {
         backgroundColor: info.color.withValues(alpha: 0.15),
         child: Icon(info.icon, color: info.color),
       ),
-      title: Text(hasNote ? t.note! : t.category,
+      title: Text(hasNote ? t.note! : trCat(t.category),
           maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text('${t.category} | ${formatDate(t.date)}'),
+      subtitle: Text('${trCat(t.category)} | ${formatDate(t.date)}'),
       trailing: Text(
         '${t.isIncome ? '+' : '-'} ${formatMoney(t.amount)}',
         style: TextStyle(

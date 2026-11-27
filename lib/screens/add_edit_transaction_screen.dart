@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
@@ -110,7 +111,7 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
     }
 
     // Budget alert check
-    String message = _isEdit ? 'Transaction updated' : 'Transaction saved';
+    String message = _isEdit ? tr('Transaction updated') : tr('Transaction saved');
     Color? color;
     final now = DateTime.now();
     if (_type == 'expense' && _date.year == now.year && _date.month == now.month) {
@@ -126,7 +127,7 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
     messenger.showSnackBar(SnackBar(
       content: Text(message),
       backgroundColor: color,
-      duration: const Duration(seconds: 4),
+      duration: Duration(seconds: 4),
     ));
     nav.pop();
   }
@@ -135,11 +136,11 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Delete transaction?'),
-        content: const Text('This cannot be undone.'),
+        title: Text(tr('Delete transaction?')),
+        content: Text(tr('This cannot be undone.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Delete'))),
         ],
       ),
     );
@@ -156,12 +157,12 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEdit ? 'Edit Transaction' : 'Add Transaction'),
+        title: Text(_isEdit ? tr('Edit Transaction') : tr('Add Transaction')),
         actions: [
           if (_isEdit)
             IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Delete',
+              icon: Icon(Icons.delete_outline),
+              tooltip: tr('Delete'),
               onPressed: _delete,
             ),
         ],
@@ -169,17 +170,17 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(16),
           children: [
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'expense', label: Text('Expense'), icon: Icon(Icons.remove_circle_outline)),
-                ButtonSegment(value: 'income', label: Text('Income'), icon: Icon(Icons.add_circle_outline)),
+              segments: [
+                ButtonSegment(value: 'expense', label: Text(tr('Expense')), icon: Icon(Icons.remove_circle_outline)),
+                ButtonSegment(value: 'income', label: Text(tr('Income')), icon: Icon(Icons.add_circle_outline)),
               ],
               selected: {_type},
               onSelectionChanged: (s) => _changeType(s.first),
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             TextFormField(
               controller: _amountCtrl,
               autofocus: !_isEdit,
@@ -189,16 +190,16 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
                 LengthLimitingTextInputFormatter(9),
               ],
               style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: amountColor),
-              decoration: const InputDecoration(labelText: 'Amount', prefixText: 'Rs. '),
+              decoration: InputDecoration(labelText: tr('Amount'), prefixText: 'Rs. '),
               validator: (v) {
                 final n = int.tryParse(v ?? '');
-                if (n == null || n <= 0) return 'Enter an amount greater than 0';
+                if (n == null || n <= 0) return tr('Enter an amount greater than 0');
                 return null;
               },
             ),
-            const SizedBox(height: 20),
-            Text('Category', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
+            SizedBox(height: 20),
+            Text(tr('Category'), style: Theme.of(context).textTheme.titleSmall),
+            SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -206,7 +207,7 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
                 final selected = _category == c.name;
                 return ChoiceChip(
                   avatar: Icon(c.icon, size: 18, color: selected ? Colors.white : c.color),
-                  label: Text(c.name),
+                  label: Text(trCat(c.name)),
                   selected: selected,
                   showCheckmark: false,
                   selectedColor: c.color,
@@ -220,31 +221,31 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
             ),
             if (_showCategoryError)
               Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text('Please choose a category',
+                padding: EdgeInsets.only(top: 6),
+                child: Text(tr('Please choose a category'),
                     style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
               ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.calendar_today),
-              title: const Text('Date'),
+              leading: Icon(Icons.calendar_today),
+              title: Text(tr('Date')),
               subtitle: Text(formatDate(_date)),
-              trailing: const Icon(Icons.edit_calendar),
+              trailing: Icon(Icons.edit_calendar),
               onTap: _pickDate,
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             TextFormField(
               controller: _noteCtrl,
               maxLength: 60,
-              decoration: const InputDecoration(labelText: 'Note (optional)'),
+              decoration: InputDecoration(labelText: tr('Note (optional)')),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             FilledButton.icon(
               onPressed: _saving ? null : _save,
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              icon: const Icon(Icons.check),
-              label: Text(_isEdit ? 'Update' : 'Save'),
+              style: FilledButton.styleFrom(minimumSize: Size.fromHeight(52)),
+              icon: Icon(Icons.check),
+              label: Text(_isEdit ? tr('Update') : tr('Save')),
             ),
           ],
         ),

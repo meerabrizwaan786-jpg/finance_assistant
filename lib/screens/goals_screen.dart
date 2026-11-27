@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
@@ -22,7 +23,7 @@ class GoalsScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('New savings goal'),
+        title: Text(tr('New savings goal')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -30,20 +31,20 @@ class GoalsScreen extends StatelessWidget {
               controller: nameCtrl,
               autofocus: true,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Goal name (e.g. New laptop)'),
+              decoration: InputDecoration(labelText: tr('Goal name (e.g. New laptop)')),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             TextField(
               controller: targetCtrl,
               keyboardType: TextInputType.number,
               inputFormatters: _digits,
-              decoration: const InputDecoration(labelText: 'Target amount', prefixText: 'Rs. '),
+              decoration: InputDecoration(labelText: tr('Target amount'), prefixText: 'Rs. '),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Create')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Create'))),
         ],
       ),
     );
@@ -66,11 +67,11 @@ class GoalsScreen extends StatelessWidget {
           autofocus: true,
           keyboardType: TextInputType.number,
           inputFormatters: _digits,
-          decoration: const InputDecoration(labelText: 'Amount', prefixText: 'Rs. '),
+          decoration: InputDecoration(labelText: tr('Amount'), prefixText: 'Rs. '),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, 'withdraw'), child: const Text('Withdraw')),
-          FilledButton(onPressed: () => Navigator.pop(c, 'add'), child: const Text('Add money')),
+          TextButton(onPressed: () => Navigator.pop(c, 'withdraw'), child: Text(tr('Withdraw'))),
+          FilledButton(onPressed: () => Navigator.pop(c, 'add'), child: Text(tr('Add money'))),
         ],
       ),
     );
@@ -81,7 +82,7 @@ class GoalsScreen extends StatelessWidget {
     if (action == 'add' && !wasReached && g.saved + amount >= g.target) {
       messenger.showSnackBar(SnackBar(
         backgroundColor: AppColors.income,
-        content: Text('Congratulations! You reached your goal "${g.name}"'),
+        content: Text(tr('Congratulations! You reached your goal "{0}"', [g.name])),
       ));
     }
   }
@@ -91,11 +92,11 @@ class GoalsScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Delete this goal?'),
-        content: Text('"${g.name}" and its progress will be removed.'),
+        title: Text(tr('Delete this goal?')),
+        content: Text(tr('"{0}" and its progress will be removed.', [g.name])),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Delete'))),
         ],
       ),
     );
@@ -107,33 +108,33 @@ class GoalsScreen extends StatelessWidget {
     final goals = context.watch<GoalsProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Savings goals')),
+      appBar: AppBar(title: Text(tr('Savings goals'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _newGoal(context),
-        icon: const Icon(Icons.flag),
-        label: const Text('New goal'),
+        icon: Icon(Icons.flag),
+        label: Text(tr('New goal')),
       ),
       body: goals.goals.isEmpty
-          ? const EmptyState(
+          ? EmptyState(
               icon: Icons.flag_outlined,
-              message: 'No savings goals yet.\nCreate one, like "New laptop" or "Eid shopping".',
+              message: tr('No savings goals yet.\nCreate one, like "New laptop" or "Eid shopping".'),
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 90),
               children: [
                 Card(
-                  color: AppColors.light,
+                  color: context.softBg,
                   child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Text('Total saved for goals: ${formatMoney(goals.totalSaved)}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.dark)),
+                    padding: EdgeInsets.all(14),
+                    child: Text(tr('Total saved for goals: {0}', [formatMoney(goals.totalSaved)]),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: context.strongText)),
                   ),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 for (final g in goals.goals)
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -141,16 +142,16 @@ class GoalsScreen extends StatelessWidget {
                             children: [
                               Icon(g.reached ? Icons.emoji_events : Icons.flag,
                                   color: g.reached ? AppColors.warning : AppColors.primary),
-                              const SizedBox(width: 8),
+                              SizedBox(width: 8),
                               Expanded(
                                 child: Text(g.name,
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                               ),
                               Text('${(g.progress * 100).round()}%',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                                  style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
                               IconButton(
-                                icon: const Icon(Icons.delete_outline),
-                                tooltip: 'Delete goal',
+                                icon: Icon(Icons.delete_outline),
+                                tooltip: tr('Delete goal'),
                                 onPressed: () => _delete(context, g),
                               ),
                             ],
@@ -161,14 +162,14 @@ class GoalsScreen extends StatelessWidget {
                             color: g.reached ? AppColors.income : AppColors.primary,
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          const SizedBox(height: 8),
+                          SizedBox(height: 8),
                           Row(
                             children: [
-                              Text('${formatMoney(g.saved)} of ${formatMoney(g.target)}',
-                                  style: const TextStyle(fontSize: 13)),
-                              const Spacer(),
+                              Text(tr('{0} of {1}', [formatMoney(g.saved), formatMoney(g.target)]),
+                                  style: TextStyle(fontSize: 13)),
+                              Spacer(),
                               Text(
-                                g.reached ? 'Goal reached!' : '${formatMoney(g.remaining)} to go',
+                                g.reached ? tr('Goal reached!') : tr('{0} to go', [formatMoney(g.remaining)]),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: g.reached ? AppColors.income : Colors.grey.shade700,
@@ -176,13 +177,13 @@ class GoalsScreen extends StatelessWidget {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
+                          SizedBox(height: 8),
                           Align(
                             alignment: Alignment.centerRight,
                             child: FilledButton.tonalIcon(
                               onPressed: () => _changeMoney(context, g),
-                              icon: const Icon(Icons.savings_outlined),
-                              label: const Text('Add / withdraw'),
+                              icon: Icon(Icons.savings_outlined),
+                              label: Text(tr('Add / withdraw')),
                             ),
                           ),
                         ],

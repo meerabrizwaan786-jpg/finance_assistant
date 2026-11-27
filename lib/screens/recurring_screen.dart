@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/strings.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../core/constants.dart';
@@ -16,11 +17,11 @@ class RecurringScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Stop this recurring transaction?'),
-        content: const Text('Transactions that were already added will stay in your history.'),
+        title: Text(tr('Stop this recurring transaction?')),
+        content: Text(tr('Transactions that were already added will stay in your history.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Stop')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Stop'))),
         ],
       ),
     );
@@ -32,30 +33,29 @@ class RecurringScreen extends StatelessWidget {
     final rules = context.watch<RecurringProvider>().rules;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Recurring transactions')),
+      appBar: AppBar(title: Text(tr('Recurring transactions'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
-            context, MaterialPageRoute(builder: (_) => const AddRecurringScreen())),
-        icon: const Icon(Icons.add),
-        label: const Text('Add recurring'),
+            context, MaterialPageRoute(builder: (_) => AddRecurringScreen())),
+        icon: Icon(Icons.add),
+        label: Text(tr('Add recurring')),
       ),
       body: rules.isEmpty
-          ? const EmptyState(
+          ? EmptyState(
               icon: Icons.autorenew,
-              message: 'No recurring transactions yet.\n'
-                  'Add rent, fees, salary or subscriptions once and they are added automatically every month.',
+              message: tr('No recurring transactions yet.\nAdd rent, fees, salary or subscriptions once and they are added automatically every month.'),
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 90),
               children: [
-                const Card(
-                  color: AppColors.light,
+                Card(
+                  color: context.softBg,
                   child: Padding(
                     padding: EdgeInsets.all(14),
-                    child: Text('Each item is added to your transactions automatically on its day every month, when you open the app.'),
+                    child: Text(tr('Each item is added to your transactions automatically on its day every month, when you open the app.')),
                   ),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 for (final r in rules)
                   Card(
                     child: ListTile(
@@ -63,9 +63,9 @@ class RecurringScreen extends StatelessWidget {
                         backgroundColor: categoryInfo(r.category).color.withValues(alpha: 0.15),
                         child: Icon(categoryInfo(r.category).icon, color: categoryInfo(r.category).color),
                       ),
-                      title: Text((r.note ?? '').isEmpty ? r.category : r.note!,
+                      title: Text((r.note ?? '').isEmpty ? trCat(r.category) : r.note!,
                           maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text('${r.category} | every month on day ${r.dayOfMonth}'),
+                      subtitle: Text(tr('{0} | every month on day {1}', [trCat(r.category), r.dayOfMonth])),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -77,8 +77,8 @@ class RecurringScreen extends StatelessWidget {
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            tooltip: 'Stop',
+                            icon: Icon(Icons.delete_outline),
+                            tooltip: tr('Stop'),
                             onPressed: () => _delete(context, r),
                           ),
                         ],

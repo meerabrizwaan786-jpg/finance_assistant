@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/formatters.dart';
+import '../core/strings.dart';
 import '../data/budget_repository.dart';
 import '../models/budget.dart';
 
@@ -56,12 +57,12 @@ class BudgetProvider extends ChangeNotifier {
 
     if (level == 100) {
       return (
-        text: 'Budget exceeded! $category: ${formatMoney(spent)} of ${formatMoney(limit)}',
+        text: tr('Budget exceeded! {0}: {1} of {2}', [trCat(category), formatMoney(spent), formatMoney(limit)]),
         over: true,
       );
     }
     return (
-      text: 'Careful: $category is at ${(usage * 100).round()}% of its budget',
+      text: tr('Careful: {0} is at {1}% of its budget', [trCat(category), (usage * 100).round()]),
       over: false,
     );
   }
