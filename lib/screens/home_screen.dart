@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import '../core/strings.dart';
+import '../widgets/app_drawer.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../core/constants.dart';
@@ -35,6 +36,7 @@ class HomeScreen extends StatelessWidget {
     final totalBudget = budgets.limits.values.fold(0, (a, b) => a + b);
 
     return Scaffold(
+      drawer: AppDrawer(),
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

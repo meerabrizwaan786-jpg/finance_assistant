@@ -1,6 +1,7 @@
 ﻿import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../core/strings.dart';
+import '../widgets/app_drawer.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../core/constants.dart';
@@ -41,6 +42,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       ..sort((a, b) => b.value.compareTo(a.value));
 
     return Scaffold(
+      drawer: AppDrawer(),
       appBar: AppBar(
         title: Text(tr('Analytics')),
         actions: [

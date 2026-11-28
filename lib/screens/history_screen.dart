@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import '../core/strings.dart';
+import '../widgets/app_drawer.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../core/constants.dart';
@@ -90,6 +91,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final filtersActive = _query.isNotEmpty || _type != 'all' || _category != null;
 
     return Scaffold(
+      drawer: AppDrawer(),
       appBar: AppBar(
         title: Text(tr('History')),
         actions: [

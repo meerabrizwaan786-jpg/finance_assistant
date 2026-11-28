@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import '../core/strings.dart';
+import '../widgets/app_drawer.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
@@ -61,6 +62,7 @@ class BudgetScreen extends StatelessWidget {
     final totalSpentBudgeted = budgets.limits.keys.fold(0, (s, c) => s + (spentMap[c] ?? 0));
 
     return Scaffold(
+      drawer: AppDrawer(),
       appBar: AppBar(title: Text(tr('Budget'))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 0, 16, 90),

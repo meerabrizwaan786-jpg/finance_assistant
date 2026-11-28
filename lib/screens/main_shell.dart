@@ -10,6 +10,9 @@ import 'history_screen.dart';
 import 'home_screen.dart';
 
 class MainShell extends StatefulWidget {
+  /// Current tab; the side menu changes it.
+  static final tab = ValueNotifier<int>(0);
+
   const MainShell({super.key});
 
   @override
@@ -29,8 +32,20 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    _index = MainShell.tab.value;
+    MainShell.tab.addListener(_onTabChanged);
     // Add any recurring transactions that are due this month
     WidgetsBinding.instance.addPostFrameCallback((_) => _applyRecurring());
+  }
+
+  void _onTabChanged() {
+    if (mounted) setState(() => _index = MainShell.tab.value);
+  }
+
+  @override
+  void dispose() {
+    MainShell.tab.removeListener(_onTabChanged);
+    super.dispose();
   }
 
   Future<void> _applyRecurring() async {
@@ -60,7 +75,7 @@ class _MainShellState extends State<MainShell> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: (i) => MainShell.tab.value = i,
         destinations: [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: tr('Home')),
           NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: tr('History')),

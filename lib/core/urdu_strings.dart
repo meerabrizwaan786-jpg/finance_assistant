@@ -180,6 +180,8 @@ const urduStrings = <String, String>{
   'Get personal AI spending insights': 'AI سے ذاتی خرچ کے مشورے لیں',
   'What should we call you?': 'ہم آپ کو کس نام سے پکاریں؟',
   'Get started': 'شروع کریں',
+  'Balance: {0}': 'بیلنس: {0}',
+  'Dark mode': 'ڈارک موڈ',
   'Save for something, like a new laptop': 'کسی چیز کے لیے بچت کریں، جیسے نیا لیپ ٹاپ',
   'All': 'تمام',
   'Overview': 'خلاصہ',
