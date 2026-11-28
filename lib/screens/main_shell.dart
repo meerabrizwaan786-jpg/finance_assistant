@@ -4,6 +4,7 @@ import '../core/app_theme.dart';
 import '../core/strings.dart';
 import '../providers/recurring_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../widgets/ai_assistant_bubble.dart';
 import 'add_edit_transaction_screen.dart';
 import 'analytics_screen.dart';
 import 'budget_screen.dart';
@@ -91,7 +92,19 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(index: _index, children: _screens),
+      body: Stack(
+        children: [
+          IndexedStack(index: _index, children: _screens),
+          // Floating AI assistant, always visible on the main tabs
+          Builder(
+            builder: (ctx) => PositionedDirectional(
+              end: 16,
+              bottom: MediaQuery.of(ctx).padding.bottom + 16,
+              child: const AiAssistantBubble(),
+            ),
+          ),
+        ],
+      ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: FloatingActionButton(
         tooltip: tr('Add transaction'),

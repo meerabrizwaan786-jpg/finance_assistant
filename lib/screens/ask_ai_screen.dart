@@ -8,7 +8,9 @@ import '../providers/transaction_provider.dart';
 import '../services/ai_service.dart';
 
 class AskAiScreen extends StatefulWidget {
-  const AskAiScreen({super.key});
+  final String? initialQuestion; // sent automatically when the screen opens
+
+  const AskAiScreen({super.key, this.initialQuestion});
 
   @override
   State<AskAiScreen> createState() => _AskAiScreenState();
@@ -27,6 +29,15 @@ class _AskAiScreenState extends State<AskAiScreen> {
     'Am I on track with my budgets?',
     'Compare this month with last month',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    final q = widget.initialQuestion;
+    if (q != null && q.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _send(q));
+    }
+  }
 
   @override
   void dispose() {

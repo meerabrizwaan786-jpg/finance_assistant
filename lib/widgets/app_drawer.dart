@@ -5,8 +5,6 @@ import '../core/formatters.dart';
 import '../core/strings.dart';
 import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
-import '../screens/ai_insights_screen.dart';
-import '../screens/ask_ai_screen.dart';
 import '../screens/goals_screen.dart';
 import '../screens/main_shell.dart';
 import '../screens/recurring_screen.dart';
@@ -87,8 +85,6 @@ class AppDrawer extends StatelessWidget {
                 tabItem(2, Icons.pie_chart_outline, 'Analytics'),
                 tabItem(3, Icons.savings_outlined, 'Budget'),
                 const Divider(),
-                pageItem(Icons.auto_awesome, 'AI Insights', const AiInsightsScreen()),
-                pageItem(Icons.chat_outlined, 'Ask AI', const AskAiScreen()),
                 pageItem(Icons.flag_outlined, 'Savings goals', const GoalsScreen()),
                 pageItem(Icons.autorenew, 'Recurring transactions', const RecurringScreen()),
                 const Divider(),
