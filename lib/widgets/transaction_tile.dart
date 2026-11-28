@@ -17,9 +17,14 @@ class TransactionTile extends StatelessWidget {
     final hasNote = (t.note ?? '').isNotEmpty;
     return ListTile(
       onTap: onTap,
-      leading: CircleAvatar(
-        backgroundColor: info.color.withValues(alpha: 0.15),
-        child: Icon(info.icon, color: info.color),
+      leading: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: info.color,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(info.icon, color: Colors.white, size: 22),
       ),
       title: Text(hasNote ? t.note! : trCat(t.category),
           maxLines: 1, overflow: TextOverflow.ellipsis),

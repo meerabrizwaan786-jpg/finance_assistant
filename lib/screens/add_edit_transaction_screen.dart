@@ -11,8 +11,9 @@ import '../providers/transaction_provider.dart';
 
 class AddEditTransactionScreen extends StatefulWidget {
   final TransactionModel? existing; // null = add, not null = edit
+  final String initialType; // 'expense' or 'income' when adding
 
-  const AddEditTransactionScreen({super.key, this.existing});
+  const AddEditTransactionScreen({super.key, this.existing, this.initialType = 'expense'});
 
   @override
   State<AddEditTransactionScreen> createState() =>
@@ -49,7 +50,8 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
       _category = e.category;
       _date = e.date;
     } else {
-      _category = _lastExpenseCategory;
+      _type = widget.initialType;
+      _category = _type == 'expense' ? _lastExpenseCategory : _lastIncomeCategory;
     }
   }
 

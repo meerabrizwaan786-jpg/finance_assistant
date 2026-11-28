@@ -192,33 +192,40 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         : null,
                   )
                 : ListView(
-                    padding: EdgeInsets.only(bottom: 90),
+                    padding: EdgeInsets.only(bottom: 100),
                     children: [
-                      for (final entry in groups.entries) ...[
-                        _DayHeader(
-                          label: _dayLabel(entry.value.first.date),
-                          net: entry.value.fold(0, (s, t) => s + (t.isIncome ? t.amount : -t.amount)),
-                        ),
-                        for (final t in entry.value)
-                          Dismissible(
-                            key: ValueKey('tx-${t.id}'),
-                            direction: DismissDirection.endToStart,
-                            background: Container(
-                              color: AppColors.expense,
-                              alignment: Alignment.centerRight,
-                              padding: EdgeInsets.only(right: 24),
-                              child: Icon(Icons.delete, color: Colors.white),
-                            ),
-                            onDismissed: (_) => _delete(t),
-                            child: TransactionTile(
-                              t: t,
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => AddEditTransactionScreen(existing: t)),
+                      for (final entry in groups.entries)
+                        Card(
+                          margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              _DayHeader(
+                                label: _dayLabel(entry.value.first.date),
+                                net: entry.value.fold(0, (s, t) => s + (t.isIncome ? t.amount : -t.amount)),
                               ),
-                            ),
+                              for (final t in entry.value)
+                                Dismissible(
+                                  key: ValueKey('tx-${t.id}'),
+                                  direction: DismissDirection.endToStart,
+                                  background: Container(
+                                    color: AppColors.expense,
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    padding: const EdgeInsetsDirectional.only(end: 24),
+                                    child: const Icon(Icons.delete, color: Colors.white),
+                                  ),
+                                  onDismissed: (_) => _delete(t),
+                                  child: TransactionTile(
+                                    t: t,
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => AddEditTransactionScreen(existing: t)),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
+                        ),
                     ],
                   ),
           ),
@@ -235,17 +242,17 @@ class _DayHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: context.softBg,
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
         children: [
-          Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: context.strongText)),
-          Spacer(),
+          Text(label, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: context.strongText)),
+          const Spacer(),
           Text(
             '${net >= 0 ? '+' : '-'} ${formatMoney(net.abs())}',
             style: TextStyle(
               fontSize: 12,
+              fontWeight: FontWeight.w600,
               color: net >= 0 ? AppColors.income : AppColors.expense,
             ),
           ),

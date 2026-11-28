@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
-import '../core/strings.dart';
 import 'package:provider/provider.dart';
+import '../core/app_theme.dart';
+import '../core/strings.dart';
 import '../providers/recurring_provider.dart';
 import '../providers/transaction_provider.dart';
 import 'add_edit_transaction_screen.dart';
@@ -10,7 +11,7 @@ import 'history_screen.dart';
 import 'home_screen.dart';
 
 class MainShell extends StatefulWidget {
-  /// Current tab; the side menu changes it.
+  /// Current tab; the bottom bar and the side menu both change it.
   static final tab = ValueNotifier<int>(0);
 
   const MainShell({super.key});
@@ -61,27 +62,64 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  Widget _navItem(int i, IconData icon, String label) {
+    final selected = _index == i;
+    final color = selected ? AppColors.accent : Colors.white70;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => MainShell.tab.value = i,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: color),
+            const SizedBox(height: 2),
+            Text(tr(label),
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                )),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       body: IndexedStack(index: _index, children: _screens),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: FloatingActionButton(
         tooltip: tr('Add transaction'),
+        shape: const CircleBorder(),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => AddEditTransactionScreen()),
+          MaterialPageRoute(builder: (_) => const AddEditTransactionScreen()),
         ),
-        child: Icon(Icons.add),
+        child: const Icon(Icons.add, size: 30),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => MainShell.tab.value = i,
-        destinations: [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: tr('Home')),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: tr('History')),
-          NavigationDestination(icon: Icon(Icons.pie_chart_outline), selectedIcon: Icon(Icons.pie_chart), label: tr('Analytics')),
-          NavigationDestination(icon: Icon(Icons.savings_outlined), selectedIcon: Icon(Icons.savings), label: tr('Budget')),
-        ],
+      bottomNavigationBar: BottomAppBar(
+        shape: const CircularNotchedRectangle(),
+        notchMargin: 8,
+        color: context.navBarColor,
+        height: 68,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _navItem(0, Icons.home_rounded, 'Home'),
+            _navItem(1, Icons.receipt_long_rounded, 'History'),
+            const SizedBox(width: 48), // space for the + button
+            _navItem(2, Icons.bar_chart_rounded, 'Analytics'),
+            _navItem(3, Icons.savings_rounded, 'Budget'),
+          ],
+        ),
       ),
     );
   }
