@@ -11,6 +11,11 @@ class RecurringProvider extends ChangeNotifier {
 
   List<RecurringRule> get rules => _rules;
 
+  void clear() {
+    _rules = [];
+    notifyListeners();
+  }
+
   Future<void> load() async {
     _rules = await _repo.getRecurring();
     notifyListeners();

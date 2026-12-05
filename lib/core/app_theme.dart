@@ -1,13 +1,13 @@
 ﻿import 'package:flutter/material.dart';
 
 class AppColors {
-  static const primary = Color(0xFF6C3CE9); // violet
-  static const dark = Color(0xFF3B1E8F);
-  static const light = Color(0xFFEEE8FF);
-  static const background = Color(0xFFF6F5FB);
+  static const primary = Color(0xFF64748B); // slate (#64748b)
+  static const dark = Color(0xFF334155); // slate 700
+  static const light = Color(0xFFF1F5F9); // slate 100
+  static const background = Color(0xFFF8FAFC); // slate 50
   static const accent = Color(0xFFFF7A3D); // orange
-  static const blue = Color(0xFF4F7BFF);
-  static const navBar = Color(0xFF1F1B2E);
+  static const blue = Color(0xFF1E293B); // slate 800, second gradient colour
+  static const navBar = Color(0xFF0F172A); // slate 900
   static const income = Color(0xFF2E7D32);
   static const expense = Color(0xFFC62828);
   static const warning = Color(0xFFEF6C00);
@@ -16,9 +16,9 @@ class AppColors {
 /// Colours that change between light and dark mode.
 extension AppThemeColors on BuildContext {
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
-  Color get softBg => isDark ? const Color(0xFF2B2440) : AppColors.light;
-  Color get strongText => isDark ? const Color(0xFFCDBBFF) : AppColors.dark;
-  Color get navBarColor => isDark ? const Color(0xFF2A2640) : AppColors.navBar;
+  Color get softBg => isDark ? const Color(0xFF1E293B) : AppColors.light;
+  Color get strongText => isDark ? const Color(0xFFCBD5E1) : AppColors.dark;
+  Color get navBarColor => isDark ? const Color(0xFF1E293B) : AppColors.navBar;
 }
 
 class AppTheme {
@@ -43,7 +43,7 @@ class AppTheme {
           color: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFFECEAF3)),
+            side: const BorderSide(color: Color(0xFFE2E8F0)),
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(

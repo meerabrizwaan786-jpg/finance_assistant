@@ -18,3 +18,7 @@ String dbDate(DateTime d) => DateFormat('yyyy-MM-dd', 'en_US').format(d);
 /// "November 2026"
 String monthLabel(DateTime d, {bool english = false}) =>
     DateFormat('MMMM yyyy', _locale(english)).format(d);
+
+/// "Nov" (Urdu month name when Urdu is on)
+String shortMonth(DateTime d, {bool english = false}) =>
+    DateFormat(S.urdu && !english ? 'MMMM' : 'MMM', _locale(english)).format(d);

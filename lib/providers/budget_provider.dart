@@ -1,9 +1,24 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/formatters.dart';
+import '../core/session.dart';
 import '../core/strings.dart';
 import '../data/budget_repository.dart';
 import '../models/budget.dart';
+
+/// How one category is doing against its monthly limit.
+class BudgetStatus {
+  final String category;
+  final int limit;
+  final int spent;
+  const BudgetStatus(this.category, this.limit, this.spent);
+
+  double get usage => limit == 0 ? 0 : spent / limit;
+  bool get exceeded => spent > limit;
+  bool get nearLimit => !exceeded && usage >= 0.8;
+  int get overBy => spent - limit;
+  int get left => limit - spent;
+}
 
 class BudgetProvider extends ChangeNotifier {
   final _repo = BudgetRepository();
@@ -12,6 +27,21 @@ class BudgetProvider extends ChangeNotifier {
   Map<String, int> get limits => _limits;
 
   int? limitFor(String category) => _limits[category];
+
+  /// Every budgeted category with its spending, worst first.
+  /// [spentThisMonth] comes from TransactionProvider.categoryTotals(now),
+  /// so the list is always up to date after any add, edit or delete.
+  List<BudgetStatus> statuses(Map<String, int> spentThisMonth) {
+    final list = [
+      for (final e in _limits.entries) BudgetStatus(e.key, e.value, spentThisMonth[e.key] ?? 0),
+    ]..sort((a, b) => b.usage.compareTo(a.usage));
+    return list;
+  }
+
+  void clear() {
+    _limits = {};
+    notifyListeners();
+  }
 
   Future<void> load() async {
     final list = await _repo.getAll();
@@ -33,7 +63,7 @@ class BudgetProvider extends ChangeNotifier {
 
   String _key(String category, int level) {
     final now = DateTime.now();
-    return 'alert_${category}_${now.year}_${now.month}_$level';
+    return 'alert_${Session.userId}_${category}_${now.year}_${now.month}_$level';
   }
 
   Future<void> _resetAlerts(String category) async {
@@ -47,7 +77,7 @@ class BudgetProvider extends ChangeNotifier {
     final limit = _limits[category];
     if (limit == null || limit <= 0) return null;
     final usage = spent / limit;
-    final level = usage >= 1 ? 100 : (usage >= 0.8 ? 80 : 0);
+    final level = spent > limit ? 100 : (usage >= 0.8 ? 80 : 0);
     if (level == 0) return null;
 
     final prefs = await SharedPreferences.getInstance();
@@ -57,12 +87,14 @@ class BudgetProvider extends ChangeNotifier {
 
     if (level == 100) {
       return (
-        text: tr('Budget exceeded! {0}: {1} of {2}', [trCat(category), formatMoney(spent), formatMoney(limit)]),
+        text: tr('You have exceeded your {0} budget. Spent {1} of {2} ({3} over).',
+            [trCat(category), formatMoney(spent), formatMoney(limit), formatMoney(spent - limit)]),
         over: true,
       );
     }
     return (
-      text: tr('Careful: {0} is at {1}% of its budget', [trCat(category), (usage * 100).round()]),
+      text: tr('Careful: your {0} budget is at {1}%. {2} left.',
+          [trCat(category), (usage * 100).round(), formatMoney(limit - spent)]),
       over: false,
     );
   }

@@ -22,6 +22,8 @@ class _AskAiScreenState extends State<AskAiScreen> {
   final _ai = AiService();
   final List<({String role, String text})> _messages = [];
   bool _loading = false;
+  String? _error; // shown as a red bubble with Retry
+  String? _failedQuestion;
 
   static const _suggestions = [
     'Where am I spending the most?',
@@ -62,11 +64,11 @@ class _AskAiScreenState extends State<AskAiScreen> {
     final tx = context.read<TransactionProvider>();
     final budgets = context.read<BudgetProvider>();
     final ins = context.read<InsightsProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-
     setState(() {
       _messages.add((role: 'user', text: q));
       _loading = true;
+      _error = null;
+      _failedQuestion = null;
     });
     _ctrl.clear();
     _scrollDown();
@@ -84,13 +86,14 @@ class _AskAiScreenState extends State<AskAiScreen> {
       setState(() => _messages.add((role: 'assistant', text: answer)));
     } catch (e) {
       if (!mounted) return;
-      setState(() => _messages.removeLast());
-      _ctrl.text = q; // keep the question so the user can try again
-      messenger.showSnackBar(SnackBar(
-        content: Text(e is AiException
+      // Keep the question visible with an error and a Retry button
+      setState(() {
+        _messages.removeLast();
+        _failedQuestion = q;
+        _error = e is AiException
             ? tr(e.message)
-            : tr('Could not reach the AI. Check your internet and try again.')),
-      ));
+            : tr('Could not reach the AI. Check your internet and try again.');
+      });
     } finally {
       if (mounted) setState(() => _loading = false);
       _scrollDown();
@@ -178,13 +181,58 @@ class _AskAiScreenState extends State<AskAiScreen> {
       body: Column(
         children: [
           Expanded(
-            child: _messages.isEmpty
+            child: (_messages.isEmpty && _failedQuestion == null && !_loading)
                 ? _intro()
                 : ListView(
                     controller: _scroll,
                     padding: EdgeInsets.all(16),
                     children: [
                       for (final m in _messages) _bubble(m),
+                      if (_failedQuestion != null) _bubble((role: 'user', text: _failedQuestion!)),
+                      if (_error != null && !_loading)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 4),
+                            padding: const EdgeInsets.all(12),
+                            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.errorContainer,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(Icons.error_outline, color: Theme.of(context).colorScheme.onErrorContainer),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(_error!,
+                                          style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer)),
+                                    ),
+                                  ],
+                                ),
+                                Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: TextButton.icon(
+                                    onPressed: () {
+                                      final q = _failedQuestion;
+                                      setState(() {
+                                        _failedQuestion = null;
+                                        _error = null;
+                                      });
+                                      if (q != null) _send(q);
+                                    },
+                                    icon: const Icon(Icons.refresh),
+                                    label: Text(tr('Retry')),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       if (_loading)
                         Align(
                           alignment: Alignment.centerLeft,

@@ -10,6 +10,11 @@ class GoalsProvider extends ChangeNotifier {
 
   int get totalSaved => _goals.fold(0, (s, g) => s + g.saved);
 
+  void clear() {
+    _goals = [];
+    notifyListeners();
+  }
+
   Future<void> load() async {
     _goals = await _repo.getGoals();
     notifyListeners();

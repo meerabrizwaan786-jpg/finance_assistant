@@ -3,121 +3,234 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/session.dart';
 import '../core/strings.dart';
+import '../data/user_repository.dart';
+
+/// Recovery questions offered at sign up (English is the key; shown with tr()).
+const recoveryQuestions = [
+  'What is your favourite food?',
+  'In which city were you born?',
+  'What is the name of your best friend?',
+  'What was the name of your first school?',
+];
 
 class SettingsProvider extends ChangeNotifier {
-  String? name;
-  String? _pinHash;
-  bool loaded = false;
-  bool unlocked = false;
-  ThemeMode themeMode = ThemeMode.system;
-  bool biometric = false; // unlock with fingerprint
-  String language = 'en'; // 'en' or 'ur'
+  final _users = UserRepository();
 
+  // ----- Device settings -----
+  bool loaded = false;
+  ThemeMode themeMode = ThemeMode.system;
+  String language = 'en'; // 'en' or 'ur'
   bool get isUrdu => language == 'ur';
 
-  bool get pinEnabled => _pinHash != null;
-  // Local account (stored only on this phone)
-  String? email;
-  String? _pwHash;
-  String? _pwSalt;
+  // ----- Accounts -----
+  bool hasAccount = false; // at least one account exists on this phone
   bool loggedIn = false;
+  int? userId;
+  String? name;
+  String? email;
+  String? lastEmail; // pre-fills the login form
+  String? legacyName; // name typed before accounts existed (pre-fills sign up)
+  bool needsRecovery = false; // logged-in account has no recovery question yet
 
-  bool get hasAccount => email != null && _pwHash != null;
+  // ----- App lock for the logged-in user -----
+  String? _pinHash;
+  bool biometric = false;
+  bool unlocked = false;
+  bool get pinEnabled => _pinHash != null;
   bool get isLocked => loaded && loggedIn && pinEnabled && !unlocked;
 
+  // ---------- Hashing ----------
+  // Passwords and answers are never stored: only SHA-256 hashes with a random salt.
+  static String _hashPassword(String password, String salt) =>
+      sha256.convert(utf8.encode('$salt:$password')).toString();
+
+  static String _normaliseAnswer(String a) => a.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  static String _hashAnswer(String answer, String salt) =>
+      sha256.convert(utf8.encode('$salt:answer:${_normaliseAnswer(answer)}')).toString();
+
+  static String _newSalt() {
+    final rnd = Random.secure();
+    return base64UrlEncode(List<int>.generate(16, (_) => rnd.nextInt(256)));
+  }
+
+  String _pinKey(int id) => 'pin_hash_$id';
+  String _bioKey(int id) => 'biometric_$id';
+
+  // ---------- Loading ----------
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    name = prefs.getString('user_name');
-    _pinHash = prefs.getString('pin_hash');
     themeMode = ThemeMode.values[prefs.getInt('theme_mode') ?? 0];
     language = prefs.getString('language') ?? 'en';
-    biometric = prefs.getBool('biometric') ?? false;
-    email = prefs.getString('account_email');
-    _pwHash = prefs.getString('account_hash');
-    _pwSalt = prefs.getString('account_salt');
-    loggedIn = prefs.getBool('logged_in') ?? false;
     S.urdu = isUrdu;
+
+    await _migrateOldAccount(prefs);
+
+    hasAccount = await _users.count() > 0;
+    lastEmail = prefs.getString('last_email');
+    legacyName = prefs.getString('user_name');
+
+    final savedId = prefs.getInt('current_user_id');
+    if (savedId != null) {
+      final user = await _users.findById(savedId);
+      if (user != null) {
+        await _startSession(user, prefs);
+        unlocked = false; // ask for the PIN when the app opens
+      } else {
+        await prefs.remove('current_user_id');
+      }
+    }
     loaded = true;
     notifyListeners();
   }
 
-  Future<void> setName(String value) async {
-    name = value.trim();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_name', name!);
-    notifyListeners();
+  /// Version 6 kept one account in SharedPreferences. Move it into the users
+  /// table and give it all existing data. Nothing is deleted.
+  Future<void> _migrateOldAccount(SharedPreferences prefs) async {
+    final oldEmail = prefs.getString('account_email');
+    final oldHash = prefs.getString('account_hash');
+    final oldSalt = prefs.getString('account_salt');
+    if (oldEmail == null || oldHash == null || oldSalt == null) return;
+
+    var user = await _users.findByEmail(oldEmail);
+    if (user == null) {
+      final id = await _users.create(
+        name: prefs.getString('user_name') ?? '',
+        email: oldEmail,
+        passwordHash: oldHash, // same hash format, so the old password still works
+        salt: oldSalt,
+      );
+      await _users.claimUnownedData(id);
+      final oldPin = prefs.getString('pin_hash');
+      if (oldPin != null) await prefs.setString(_pinKey(id), oldPin);
+      if (prefs.getBool('biometric') ?? false) await prefs.setBool(_bioKey(id), true);
+      if (prefs.getBool('logged_in') ?? false) await prefs.setInt('current_user_id', id);
+      await prefs.setString('last_email', oldEmail);
+    }
+    for (final k in ['account_email', 'account_hash', 'account_salt', 'logged_in', 'pin_hash', 'biometric']) {
+      await prefs.remove(k);
+    }
   }
 
-  // ---------- Account ----------
-  // Passwords are never stored: only a SHA-256 hash with a random salt.
-  String _hashPassword(String password, String salt) =>
-      sha256.convert(utf8.encode('$salt:$password')).toString();
-
-  Future<void> signUp(String newName, String newEmail, String password) async {
-    final rnd = Random.secure();
-    final salt = base64UrlEncode(List<int>.generate(16, (_) => rnd.nextInt(256)));
-    name = newName.trim();
-    email = newEmail.trim().toLowerCase();
-    _pwSalt = salt;
-    _pwHash = _hashPassword(password, salt);
+  Future<void> _startSession(UserAccount user, SharedPreferences prefs) async {
+    Session.userId = user.id;
+    userId = user.id;
+    name = user.name;
+    email = user.email;
     loggedIn = true;
-    unlocked = true;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_name', name!);
-    await prefs.setString('account_email', email!);
-    await prefs.setString('account_salt', salt);
-    await prefs.setString('account_hash', _pwHash!);
-    await prefs.setBool('logged_in', true);
-    notifyListeners();
+    needsRecovery = !user.hasRecovery;
+    _pinHash = prefs.getString(_pinKey(user.id));
+    biometric = prefs.getBool(_bioKey(user.id)) ?? false;
+    await prefs.setInt('current_user_id', user.id);
+    await prefs.setString('last_email', user.email);
+    lastEmail = user.email;
   }
 
-  bool _passwordMatches(String password) =>
-      _pwSalt != null && _pwHash == _hashPassword(password, _pwSalt!);
+  // ---------- Sign up / log in / log out ----------
+  /// Returns null on success, or an error message key.
+  Future<String?> signUp({
+    required String newName,
+    required String newEmail,
+    required String password,
+    required String question,
+    required String answer,
+  }) async {
+    if (await _users.findByEmail(newEmail) != null) {
+      return 'An account with this email already exists. Please log in.';
+    }
+    final isFirstAccount = await _users.count() == 0;
+    final salt = _newSalt();
+    final id = await _users.create(
+      name: newName,
+      email: newEmail,
+      passwordHash: _hashPassword(password, salt),
+      salt: salt,
+      question: question,
+      answerHash: _hashAnswer(answer, salt),
+    );
+    // The first account on this phone keeps any data entered before accounts existed
+    if (isFirstAccount) await _users.claimUnownedData(id);
+
+    final prefs = await SharedPreferences.getInstance();
+    await _startSession((await _users.findById(id))!, prefs);
+    hasAccount = true;
+    unlocked = true;
+    notifyListeners();
+    return null;
+  }
 
   Future<bool> login(String loginEmail, String password) async {
-    if (loginEmail.trim().toLowerCase() != email || !_passwordMatches(password)) return false;
-    loggedIn = true;
-    unlocked = true; // the password is stronger than the PIN
+    final user = await _users.findByEmail(loginEmail);
+    if (user == null || user.passwordHash != _hashPassword(password, user.salt)) return false;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('logged_in', true);
+    await _startSession(user, prefs);
+    unlocked = true; // the password is stronger than the PIN
     notifyListeners();
     return true;
   }
 
   Future<void> logout() async {
-    loggedIn = false;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('logged_in', false);
+    await prefs.remove('current_user_id');
+    Session.userId = 0;
+    loggedIn = false;
+    userId = null;
+    name = null;
+    email = null;
+    _pinHash = null;
+    biometric = false;
+    unlocked = false;
     notifyListeners();
   }
 
   Future<bool> changePassword(String current, String newPassword) async {
-    if (!_passwordMatches(current)) return false;
-    _pwHash = _hashPassword(newPassword, _pwSalt!);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('account_hash', _pwHash!);
+    final user = userId == null ? null : await _users.findById(userId!);
+    if (user == null || user.passwordHash != _hashPassword(current, user.salt)) return false;
+    await _users.updatePassword(user.id, _hashPassword(newPassword, user.salt));
     return true;
   }
 
-  /// Deletes the account and all settings (used by "Forgot password").
-  Future<void> resetEverything() async {
+  // ---------- Forgot password (no data is touched) ----------
+  /// The recovery question of an account, or null if the email is unknown.
+  /// Returns '' when the account exists but has no question yet.
+  Future<String?> recoveryQuestionFor(String loginEmail) async {
+    final user = await _users.findByEmail(loginEmail);
+    if (user == null) return null;
+    return user.question ?? '';
+  }
+
+  /// Checks the answer and sets a new password. Only the password changes:
+  /// the account id and all its data stay exactly the same.
+  Future<bool> resetPassword(String loginEmail, String answer, String newPassword) async {
+    final user = await _users.findByEmail(loginEmail);
+    if (user == null || !user.hasRecovery) return false;
+    if (user.answerHash != _hashAnswer(answer, user.salt)) return false;
+    await _users.updatePassword(user.id, _hashPassword(newPassword, user.salt));
     final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
-    name = null;
-    email = null;
-    _pwHash = null;
-    _pwSalt = null;
-    _pinHash = null;
-    loggedIn = false;
-    unlocked = false;
-    biometric = false;
-    themeMode = ThemeMode.system;
-    language = 'en';
-    S.urdu = false;
+    await prefs.setString('last_email', user.email);
+    lastEmail = user.email;
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> setRecovery(String question, String answer) async {
+    final user = userId == null ? null : await _users.findById(userId!);
+    if (user == null) return;
+    await _users.setRecovery(user.id, question, _hashAnswer(answer, user.salt));
+    needsRecovery = false;
     notifyListeners();
   }
 
+  Future<void> setName(String value) async {
+    if (userId == null) return;
+    name = value.trim();
+    await _users.updateName(userId!, name!);
+    notifyListeners();
+  }
+
+  // ---------- Theme and language ----------
   Future<void> setThemeMode(ThemeMode mode) async {
     themeMode = mode;
     final prefs = await SharedPreferences.getInstance();
@@ -133,6 +246,7 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------- PIN and fingerprint (per user) ----------
   // The PIN is never stored directly, only its SHA-256 hash.
   String _hash(String pin) =>
       sha256.convert(utf8.encode('finance-assistant:$pin')).toString();
@@ -140,26 +254,29 @@ class SettingsProvider extends ChangeNotifier {
   bool checkPin(String pin) => _pinHash == _hash(pin);
 
   Future<void> setPin(String pin) async {
+    if (userId == null) return;
     _pinHash = _hash(pin);
     unlocked = true;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('pin_hash', _pinHash!);
+    await prefs.setString(_pinKey(userId!), _pinHash!);
     notifyListeners();
   }
 
   Future<void> removePin() async {
+    if (userId == null) return;
     _pinHash = null;
     biometric = false;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('pin_hash');
-    await prefs.remove('biometric');
+    await prefs.remove(_pinKey(userId!));
+    await prefs.remove(_bioKey(userId!));
     notifyListeners();
   }
 
   Future<void> setBiometric(bool value) async {
+    if (userId == null) return;
     biometric = value;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('biometric', value);
+    await prefs.setBool(_bioKey(userId!), value);
     notifyListeners();
   }
 

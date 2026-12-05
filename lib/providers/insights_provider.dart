@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/formatters.dart';
+import '../core/session.dart';
 import '../core/strings.dart';
 import '../services/ai_service.dart';
 import 'budget_provider.dart';
@@ -16,14 +17,23 @@ class InsightsProvider extends ChangeNotifier {
   DateTime? generatedAt;
   bool fromCache = false;
 
-  InsightsProvider() {
-    _loadCache();
+  // The saved AI result belongs to one user
+  String get _resultKey => 'last_insight_${Session.userId}';
+  String get _timeKey => 'last_insight_time_${Session.userId}';
+
+  void clear() {
+    result = null;
+    error = null;
+    generatedAt = null;
+    fromCache = false;
+    notifyListeners();
   }
 
-  Future<void> _loadCache() async {
+  Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    result = prefs.getString('last_insight');
-    final t = prefs.getString('last_insight_time');
+    error = null;
+    result = prefs.getString(_resultKey);
+    final t = prefs.getString(_timeKey);
     generatedAt = t == null ? null : DateTime.tryParse(t);
     fromCache = result != null;
     notifyListeners();
@@ -106,8 +116,8 @@ class InsightsProvider extends ChangeNotifier {
       generatedAt = DateTime.now();
       fromCache = false;
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('last_insight', result!);
-      await prefs.setString('last_insight_time', generatedAt!.toIso8601String());
+      await prefs.setString(_resultKey, result!);
+      await prefs.setString(_timeKey, generatedAt!.toIso8601String());
     } on TimeoutException {
       error = 'The request took too long. Check your internet and try again.';
     } on AiException catch (e) {

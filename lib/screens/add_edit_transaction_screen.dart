@@ -148,8 +148,14 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
     );
     if (ok != true || !mounted) return;
     final nav = Navigator.of(context);
-    await context.read<TransactionProvider>().delete(widget.existing!);
-    nav.pop();
+    final messenger = ScaffoldMessenger.of(context);
+    final deleted = await context.read<TransactionProvider>().delete(widget.existing!);
+    messenger.showSnackBar(SnackBar(
+      content: Text(deleted
+          ? tr('Transaction deleted')
+          : tr('Could not delete this transaction. Please try again.')),
+    ));
+    if (deleted) nav.pop();
   }
 
   @override

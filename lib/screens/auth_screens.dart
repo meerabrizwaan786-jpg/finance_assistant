@@ -2,33 +2,16 @@
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../core/strings.dart';
-import '../data/database_helper.dart';
-import '../providers/budget_provider.dart';
-import '../providers/goals_provider.dart';
-import '../providers/recurring_provider.dart';
+import '../core/validators.dart';
 import '../providers/settings_provider.dart';
-import '../providers/transaction_provider.dart';
 
-final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-
-String? _validateEmail(String? v) {
-  final value = (v ?? '').trim();
-  if (value.isEmpty) return tr('Please enter your email');
-  if (!_emailPattern.hasMatch(value)) return tr('Please enter a valid email');
-  return null;
-}
-
-String? _validatePassword(String? v) {
-  if ((v ?? '').length < 6) return tr('Password must be at least 6 characters');
-  return null;
-}
-
-/// Shared layout: violet header with the logo, white form card below.
+/// Shared layout: header with the logo, form card below.
 class _AuthLayout extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget form;
-  const _AuthLayout({required this.title, required this.subtitle, required this.form});
+  final bool showBack;
+  const _AuthLayout({required this.title, required this.subtitle, required this.form, this.showBack = false});
 
   @override
   Widget build(BuildContext context) {
@@ -42,44 +25,56 @@ class _AuthLayout extends StatelessWidget {
           ),
         ),
         child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  const CircleAvatar(
-                    radius: 40,
-                    backgroundColor: Colors.white,
-                    child: Icon(Icons.trending_up, color: AppColors.primary, size: 40),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(title,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  Text(subtitle,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white70, fontSize: 14)),
-                  const SizedBox(height: 24),
-                  Card(
-                    child: Padding(padding: const EdgeInsets.all(20), child: form),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+          child: Stack(
+            children: [
+              Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
                     children: [
-                      const Icon(Icons.lock_outline, size: 14, color: Colors.white70),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(tr('Your account is stored securely on this phone.'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      const CircleAvatar(
+                        radius: 40,
+                        backgroundColor: Colors.white,
+                        child: Icon(Icons.trending_up, color: AppColors.primary, size: 40),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(title,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      Text(subtitle,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                      const SizedBox(height: 24),
+                      Card(child: Padding(padding: const EdgeInsets.all(20), child: form)),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.lock_outline, size: 14, color: Colors.white70),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(tr('Your account is stored securely on this phone.'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
+              if (showBack)
+                PositionedDirectional(
+                  top: 4,
+                  start: 4,
+                  child: IconButton(
+                    icon: const BackButtonIcon(),
+                    color: Colors.white,
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -130,6 +125,50 @@ class _PasswordFieldState extends State<_PasswordField> {
   }
 }
 
+/// Dropdown + answer field for the recovery question (used at sign up and in Settings).
+class RecoveryQuestionFields extends StatelessWidget {
+  final String question;
+  final ValueChanged<String> onQuestionChanged;
+  final TextEditingController answer;
+  const RecoveryQuestionFields({
+    super.key,
+    required this.question,
+    required this.onQuestionChanged,
+    required this.answer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        DropdownButtonFormField<String>(
+          value: question,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: tr('Recovery question'),
+            prefixIcon: const Icon(Icons.help_outline),
+          ),
+          items: [
+            for (final q in recoveryQuestions)
+              DropdownMenuItem(value: q, child: Text(tr(q), overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) => onQuestionChanged(v ?? recoveryQuestions.first),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: answer,
+          decoration: InputDecoration(
+            labelText: tr('Your answer'),
+            helperText: tr('Used to reset your password if you forget it'),
+            prefixIcon: const Icon(Icons.key_outlined),
+          ),
+          validator: (v) => (v ?? '').trim().length < 2 ? tr('Please enter an answer') : null,
+        ),
+      ],
+    );
+  }
+}
+
 // ======================= SIGN UP =======================
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -144,13 +183,17 @@ class _SignupScreenState extends State<SignupScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  final _answer = TextEditingController();
+  String _question = recoveryQuestions.first;
+  String? _error;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    // Keep the name of people who used the app before accounts existed
-    _name = TextEditingController(text: context.read<SettingsProvider>().name ?? '');
+    // Keep the name typed before accounts existed (only if it is a valid name)
+    final old = context.read<SettingsProvider>().legacyName ?? '';
+    _name = TextEditingController(text: validateName(old) == null ? old : '');
   }
 
   @override
@@ -159,30 +202,54 @@ class _SignupScreenState extends State<SignupScreen> {
     _email.dispose();
     _password.dispose();
     _confirm.dispose();
+    _answer.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _busy = true);
-    await context.read<SettingsProvider>().signUp(_name.text, _email.text, _password.text);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final nav = Navigator.of(context);
+    final error = await context.read<SettingsProvider>().signUp(
+          newName: cleanName(_name.text),
+          newEmail: _email.text,
+          password: _password.text,
+          question: _question,
+          answer: _answer.text,
+        );
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _error = tr(error);
+      });
+      return;
+    }
+    // The app now shows the home screen; close this page if it was opened from Log in
+    if (nav.canPop()) nav.popUntil((r) => r.isFirst);
   }
 
   @override
   Widget build(BuildContext context) {
+    final hasAccount = context.watch<SettingsProvider>().hasAccount;
     return _AuthLayout(
       title: tr('Create your account'),
       subtitle: tr('Track spending, stay on budget and get smart AI advice.'),
+      showBack: Navigator.of(context).canPop(),
       form: Form(
         key: _formKey,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TextFormField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(labelText: tr('Full name'), prefixIcon: const Icon(Icons.person_outline)),
-              validator: (v) => (v ?? '').trim().isEmpty ? tr('Please enter your name') : null,
+              validator: validateName,
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -190,24 +257,42 @@ class _SignupScreenState extends State<SignupScreen> {
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(labelText: tr('Email'), prefixIcon: const Icon(Icons.email_outlined)),
-              validator: _validateEmail,
+              validator: validateEmail,
             ),
             const SizedBox(height: 12),
-            _PasswordField(controller: _password, label: tr('Password'), validator: _validatePassword),
+            _PasswordField(controller: _password, label: tr('Password'), validator: validatePassword),
             const SizedBox(height: 12),
             _PasswordField(
               controller: _confirm,
               label: tr('Confirm password'),
-              action: TextInputAction.done,
-              onSubmit: _submit,
               validator: (v) => v != _password.text ? tr('Passwords do not match') : null,
             ),
+            const SizedBox(height: 12),
+            RecoveryQuestionFields(
+              question: _question,
+              onQuestionChanged: (q) => setState(() => _question = q),
+              answer: _answer,
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(_error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.expense, fontWeight: FontWeight.w600)),
+              ),
             const SizedBox(height: 20),
             FilledButton(
               onPressed: _busy ? null : _submit,
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
               child: Text(tr('Create account')),
             ),
+            if (hasAccount)
+              TextButton(
+                onPressed: () => Navigator.of(context).canPop()
+                    ? Navigator.pop(context)
+                    : Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
+                child: Text(tr('Already have an account? Log in')),
+              ),
           ],
         ),
       ),
@@ -233,7 +318,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    _email = TextEditingController(text: context.read<SettingsProvider>().email ?? '');
+    _email = TextEditingController(text: context.read<SettingsProvider>().lastEmail ?? '');
   }
 
   @override
@@ -259,42 +344,22 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _forgotPassword() async {
-    final settings = context.read<SettingsProvider>();
-    final tx = context.read<TransactionProvider>();
-    final budgets = context.read<BudgetProvider>();
-    final goals = context.read<GoalsProvider>();
-    final recurring = context.read<RecurringProvider>();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Forgot password?')),
-        content: Text(tr(
-            'For your privacy, the password is saved only on this phone and cannot be recovered. '
-            'You can reset the app: this deletes your account and all data on this phone.')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.expense),
-            child: Text(tr('Reset app')),
-          ),
-        ],
-      ),
+    final messenger = ScaffoldMessenger.of(context);
+    final email = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => ForgotPasswordScreen(initialEmail: _email.text)),
     );
-    if (ok != true) return;
-    await DatabaseHelper.instance.wipeAll();
-    await settings.resetEverything();
-    await tx.load();
-    await budgets.load();
-    await goals.load();
-    await recurring.load();
+    if (email != null && mounted) {
+      _email.text = email;
+      _password.clear();
+      messenger.showSnackBar(SnackBar(content: Text(tr('Password updated. Please log in with your new password.'))));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final name = context.watch<SettingsProvider>().name ?? '';
     return _AuthLayout(
-      title: tr('Welcome back, {0}', [name]),
+      title: tr('Welcome back'),
       subtitle: tr('Log in to continue'),
       form: Form(
         key: _formKey,
@@ -306,7 +371,7 @@ class _LoginScreenState extends State<LoginScreen> {
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(labelText: tr('Email'), prefixIcon: const Icon(Icons.email_outlined)),
-              validator: _validateEmail,
+              validator: validateEmail,
             ),
             const SizedBox(height: 12),
             _PasswordField(
@@ -331,6 +396,143 @@ class _LoginScreenState extends State<LoginScreen> {
               onPressed: _busy ? null : _submit,
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
               child: Text(tr('Log in')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const SignupScreen())),
+              child: Text(tr("Don't have an account? Sign up")),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ======================= FORGOT PASSWORD =======================
+/// Step 1: email. Step 2: answer the recovery question and choose a new password.
+/// Only the password changes; the account and all its data stay the same.
+class ForgotPasswordScreen extends StatefulWidget {
+  final String initialEmail;
+  const ForgotPasswordScreen({super.key, this.initialEmail = ''});
+
+  @override
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+}
+
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _email;
+  final _answer = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  String? _question; // set after the email is found
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _email = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _answer.dispose();
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _findAccount() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _busy = true);
+    final q = await context.read<SettingsProvider>().recoveryQuestionFor(_email.text);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (q == null) {
+        _error = tr('No account with this email on this phone.');
+      } else if (q.isEmpty) {
+        _error = tr('This account has no recovery question yet. Log in on this phone and set one in Settings.');
+      } else {
+        _error = null;
+        _question = q;
+      }
+    });
+  }
+
+  Future<void> _reset() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final nav = Navigator.of(context);
+    final ok = await context.read<SettingsProvider>().resetPassword(_email.text, _answer.text, _password.text);
+    if (!mounted) return;
+    if (ok) {
+      nav.pop(_email.text.trim().toLowerCase());
+    } else {
+      setState(() {
+        _busy = false;
+        _error = tr('The answer is not correct.');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final step2 = _question != null;
+    return _AuthLayout(
+      title: tr('Reset password'),
+      subtitle: tr('Your account and all your data will be kept.'),
+      showBack: true,
+      form: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _email,
+              enabled: !step2,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: tr('Email'), prefixIcon: const Icon(Icons.email_outlined)),
+              validator: validateEmail,
+            ),
+            if (step2) ...[
+              const SizedBox(height: 16),
+              Text(tr(_question!), style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _answer,
+                decoration: InputDecoration(labelText: tr('Your answer'), prefixIcon: const Icon(Icons.key_outlined)),
+                validator: (v) => (v ?? '').trim().isEmpty ? tr('Please enter an answer') : null,
+              ),
+              const SizedBox(height: 12),
+              _PasswordField(controller: _password, label: tr('New password'), validator: validatePassword),
+              const SizedBox(height: 12),
+              _PasswordField(
+                controller: _confirm,
+                label: tr('Confirm password'),
+                action: TextInputAction.done,
+                onSubmit: _reset,
+                validator: (v) => v != _password.text ? tr('Passwords do not match') : null,
+              ),
+            ],
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(_error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.expense, fontWeight: FontWeight.w600)),
+              ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _busy ? null : (step2 ? _reset : _findAccount),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              child: Text(step2 ? tr('Save new password') : tr('Continue')),
             ),
           ],
         ),

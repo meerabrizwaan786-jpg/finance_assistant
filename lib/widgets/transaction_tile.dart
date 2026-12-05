@@ -8,8 +8,9 @@ import '../models/transaction.dart';
 class TransactionTile extends StatelessWidget {
   final TransactionModel t;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
-  const TransactionTile({super.key, required this.t, this.onTap});
+  const TransactionTile({super.key, required this.t, this.onTap, this.onLongPress});
 
   @override
   Widget build(BuildContext context) {
@@ -17,6 +18,7 @@ class TransactionTile extends StatelessWidget {
     final hasNote = (t.note ?? '').isNotEmpty;
     return ListTile(
       onTap: onTap,
+      onLongPress: onLongPress,
       leading: Container(
         width: 42,
         height: 42,

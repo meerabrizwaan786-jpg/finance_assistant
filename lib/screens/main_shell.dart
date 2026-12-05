@@ -2,7 +2,12 @@
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../core/strings.dart';
+import '../providers/budget_provider.dart';
+import '../providers/goals_provider.dart';
+import '../providers/insights_provider.dart';
 import '../providers/recurring_provider.dart';
+import '../providers/settings_provider.dart';
+import 'auth_screens.dart';
 import '../providers/transaction_provider.dart';
 import '../widgets/ai_assistant_bubble.dart';
 import 'add_edit_transaction_screen.dart';
@@ -36,8 +41,8 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     _index = MainShell.tab.value;
     MainShell.tab.addListener(_onTabChanged);
-    // Add any recurring transactions that are due this month
-    WidgetsBinding.instance.addPostFrameCallback((_) => _applyRecurring());
+    // Load this user's data, then add any recurring transactions that are due
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadUserData());
   }
 
   void _onTabChanged() {
@@ -48,6 +53,66 @@ class _MainShellState extends State<MainShell> {
   void dispose() {
     MainShell.tab.removeListener(_onTabChanged);
     super.dispose();
+  }
+
+  Future<void> _loadUserData() async {
+    final settings = context.read<SettingsProvider>();
+    final tx = context.read<TransactionProvider>();
+    final budgets = context.read<BudgetProvider>();
+    final goals = context.read<GoalsProvider>();
+    final recurring = context.read<RecurringProvider>();
+    final insights = context.read<InsightsProvider>();
+    await Future.wait([tx.load(), budgets.load(), goals.load(), recurring.load(), insights.load()]);
+    await _applyRecurring();
+    if (mounted && settings.needsRecovery) _askForRecoveryQuestion();
+  }
+
+  /// Accounts made before version 7 have no recovery question. Ask once.
+  Future<void> _askForRecoveryQuestion() async {
+    final settings = context.read<SettingsProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final answer = TextEditingController();
+    var question = recoveryQuestions.first;
+    final formKey = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setDialog) => AlertDialog(
+          title: Text(tr('Set a recovery question')),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(tr('If you forget your password, you can reset it by answering this question. Your data is always kept.')),
+                  const SizedBox(height: 12),
+                  RecoveryQuestionFields(
+                    question: question,
+                    onQuestionChanged: (q) => setDialog(() => question = q),
+                    answer: answer,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Later'))),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) Navigator.pop(c, true);
+              },
+              child: Text(tr('Save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      await settings.setRecovery(question, answer.text);
+      messenger.showSnackBar(SnackBar(content: Text(tr('Recovery question saved'))));
+    }
   }
 
   Future<void> _applyRecurring() async {

@@ -7,25 +7,30 @@ class DatabaseHelper {
 
   Database? _db;
 
-  /// Deletes every row in every table (used when resetting the app).
-  Future<void> wipeAll() async {
-    final db = await database;
-    for (final table in ['transactions', 'budgets', 'recurring', 'goals']) {
-      await db.delete(table);
-    }
-  }
-
   Future<Database> get database async => _db ??= await _open();
 
   Future<Database> _open() async {
     final path = join(await getDatabasesPath(), 'finance.db');
     return openDatabase(
       path,
-      version: 2,
+      version: 3,
+      // New install: create the final tables directly
       onCreate: (db, version) async {
+        await db.execute(
+          'CREATE TABLE users ('
+          'id INTEGER PRIMARY KEY AUTOINCREMENT, '
+          'name TEXT NOT NULL, '
+          'email TEXT NOT NULL UNIQUE, '
+          'password_hash TEXT NOT NULL, '
+          'salt TEXT NOT NULL, '
+          'question TEXT, '
+          'answer_hash TEXT, '
+          'created TEXT NOT NULL)',
+        );
         await db.execute(
           'CREATE TABLE transactions ('
           'id INTEGER PRIMARY KEY AUTOINCREMENT, '
+          'user_id INTEGER NOT NULL DEFAULT 0, '
           'type TEXT NOT NULL, '
           'amount INTEGER NOT NULL, '
           'category TEXT NOT NULL, '
@@ -34,19 +39,42 @@ class DatabaseHelper {
         );
         await db.execute(
           'CREATE TABLE budgets ('
-          'category TEXT PRIMARY KEY, '
-          'monthly_limit INTEGER NOT NULL)',
+          'user_id INTEGER NOT NULL DEFAULT 0, '
+          'category TEXT NOT NULL, '
+          'monthly_limit INTEGER NOT NULL, '
+          'PRIMARY KEY (user_id, category))',
         );
-        await _createVersion2Tables(db);
+        await db.execute(
+          'CREATE TABLE recurring ('
+          'id INTEGER PRIMARY KEY AUTOINCREMENT, '
+          'user_id INTEGER NOT NULL DEFAULT 0, '
+          'type TEXT NOT NULL, '
+          'amount INTEGER NOT NULL, '
+          'category TEXT NOT NULL, '
+          'note TEXT, '
+          'day_of_month INTEGER NOT NULL, '
+          'last_added TEXT)',
+        );
+        await db.execute(
+          'CREATE TABLE goals ('
+          'id INTEGER PRIMARY KEY AUTOINCREMENT, '
+          'user_id INTEGER NOT NULL DEFAULT 0, '
+          'name TEXT NOT NULL, '
+          'target INTEGER NOT NULL, '
+          'saved INTEGER NOT NULL DEFAULT 0, '
+          'created TEXT NOT NULL)',
+        );
       },
-      // Existing users (version 1) get the new tables without losing data
+      // Existing install: upgrade step by step and KEEP all data
       onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 2) await _createVersion2Tables(db);
+        if (oldVersion < 2) await _upgradeTo2(db);
+        if (oldVersion < 3) await _upgradeTo3(db);
       },
     );
   }
 
-  static Future<void> _createVersion2Tables(Database db) async {
+  /// Version 2 added recurring transactions and savings goals.
+  static Future<void> _upgradeTo2(Database db) async {
     await db.execute(
       'CREATE TABLE recurring ('
       'id INTEGER PRIMARY KEY AUTOINCREMENT, '
@@ -55,7 +83,7 @@ class DatabaseHelper {
       'category TEXT NOT NULL, '
       'note TEXT, '
       'day_of_month INTEGER NOT NULL, '
-      'last_added TEXT)', // e.g. '2026-11'
+      'last_added TEXT)',
     );
     await db.execute(
       'CREATE TABLE goals ('
@@ -65,5 +93,38 @@ class DatabaseHelper {
       'saved INTEGER NOT NULL DEFAULT 0, '
       'created TEXT NOT NULL)',
     );
+  }
+
+  /// Version 3 adds user accounts. Existing rows get user_id 0 and are
+  /// given to the first account (or the migrated account) later, so no data is lost.
+  static Future<void> _upgradeTo3(Database db) async {
+    await db.execute(
+      'CREATE TABLE users ('
+      'id INTEGER PRIMARY KEY AUTOINCREMENT, '
+      'name TEXT NOT NULL, '
+      'email TEXT NOT NULL UNIQUE, '
+      'password_hash TEXT NOT NULL, '
+      'salt TEXT NOT NULL, '
+      'question TEXT, '
+      'answer_hash TEXT, '
+      'created TEXT NOT NULL)',
+    );
+    await db.execute('ALTER TABLE transactions ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0');
+    await db.execute('ALTER TABLE recurring ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0');
+    await db.execute('ALTER TABLE goals ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0');
+    // budgets needs a new primary key (user + category), so copy it into a new table
+    await db.execute(
+      'CREATE TABLE budgets_new ('
+      'user_id INTEGER NOT NULL DEFAULT 0, '
+      'category TEXT NOT NULL, '
+      'monthly_limit INTEGER NOT NULL, '
+      'PRIMARY KEY (user_id, category))',
+    );
+    await db.execute(
+      'INSERT INTO budgets_new (user_id, category, monthly_limit) '
+      'SELECT 0, category, monthly_limit FROM budgets',
+    );
+    await db.execute('DROP TABLE budgets');
+    await db.execute('ALTER TABLE budgets_new RENAME TO budgets');
   }
 }

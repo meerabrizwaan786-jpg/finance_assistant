@@ -26,15 +26,25 @@ class TransactionProvider extends ChangeNotifier {
     await load();
   }
 
-  Future<void> delete(TransactionModel t) async {
-    await _repo.delete(t.id!);
+  /// Deletes one transaction from the database and refreshes every screen.
+  Future<bool> delete(TransactionModel t) async {
+    if (t.id == null) return false;
+    final removed = await _repo.delete(t.id!);
     await load();
+    return removed == 1;
   }
 
   /// Puts a deleted transaction back (used by Undo).
   Future<void> restore(TransactionModel t) async {
     await _repo.insert(t);
     await load();
+  }
+
+  /// Empties the in-memory list (used at log out). The database is not touched.
+  void clear() {
+    _items = [];
+    _loading = true;
+    notifyListeners();
   }
 
   Future<void> clearAll() async {

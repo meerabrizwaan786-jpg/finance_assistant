@@ -57,24 +57,78 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }).toList();
   }
 
-  void _delete(TransactionModel t) {
+  Future<void> _delete(TransactionModel t) async {
     final provider = context.read<TransactionProvider>();
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _hidden.add(t.id!));
-    provider.delete(t);
+    setState(() => _hidden.add(t.id!)); // hide at once so the swipe animation finishes cleanly
+    final ok = await provider.delete(t); // removes the row from the database and reloads
+    if (!mounted) return;
+    setState(() => _hidden.remove(t.id)); // the reloaded list no longer has it
     messenger.clearSnackBars();
+    if (!ok) {
+      messenger.showSnackBar(SnackBar(content: Text(tr('Could not delete this transaction. Please try again.'))));
+      return;
+    }
     messenger.showSnackBar(SnackBar(
       content: Text(tr('Transaction deleted')),
-      duration: Duration(seconds: 4),
+      duration: const Duration(seconds: 4),
       action: SnackBarAction(
         label: tr('UNDO'),
-        onPressed: () async {
-          await provider.restore(t);
-          if (mounted) setState(() => _hidden.remove(t.id));
-        },
+        onPressed: () => provider.restore(t),
       ),
     ));
   }
+
+  void _openEdit(TransactionModel t) => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => AddEditTransactionScreen(existing: t)),
+      );
+
+  /// Press and hold a transaction: Edit or Delete.
+  void _showActions(TransactionModel t) {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(tr('Edit')),
+              onTap: () {
+                Navigator.pop(c);
+                _openEdit(t);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: AppColors.expense),
+              title: Text(tr('Delete'), style: const TextStyle(color: AppColors.expense)),
+              onTap: () {
+                Navigator.pop(c);
+                _delete(t);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _swipeBackground(AlignmentDirectional alignment) => Container(
+        color: AppColors.expense,
+        alignment: alignment,
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.delete, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(tr('Delete'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ],
+        ),
+      );
+
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +224,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   .toList(),
             ),
           ),
+          if (filtered.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Row(
+                children: [
+                  Icon(Icons.swipe, size: 14, color: Colors.grey.shade600),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(tr('Swipe a transaction or press and hold it to delete.'),
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                  ),
+                ],
+              ),
+            ),
           Divider(height: 1),
           // List
           Expanded(
@@ -207,20 +275,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               for (final t in entry.value)
                                 Dismissible(
                                   key: ValueKey('tx-${t.id}'),
-                                  direction: DismissDirection.endToStart,
-                                  background: Container(
-                                    color: AppColors.expense,
-                                    alignment: AlignmentDirectional.centerEnd,
-                                    padding: const EdgeInsetsDirectional.only(end: 24),
-                                    child: const Icon(Icons.delete, color: Colors.white),
-                                  ),
+                                  // Swipe either way (also works right-to-left in Urdu)
+                                  direction: DismissDirection.horizontal,
+                                  background: _swipeBackground(AlignmentDirectional.centerStart),
+                                  secondaryBackground: _swipeBackground(AlignmentDirectional.centerEnd),
                                   onDismissed: (_) => _delete(t),
                                   child: TransactionTile(
                                     t: t,
-                                    onTap: () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(builder: (_) => AddEditTransactionScreen(existing: t)),
-                                    ),
+                                    onTap: () => _openEdit(t),
+                                    onLongPress: () => _showActions(t),
                                   ),
                                 ),
                             ],

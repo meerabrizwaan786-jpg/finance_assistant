@@ -5,7 +5,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_theme.dart';
 import '../core/demo_data.dart';
 import '../providers/settings_provider.dart';
+import '../core/validators.dart';
+import '../providers/budget_provider.dart';
+import '../providers/goals_provider.dart';
+import '../providers/insights_provider.dart';
+import '../providers/recurring_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../services/ai_service.dart';
+import 'auth_screens.dart';
 import 'goals_screen.dart';
 import 'pin_screen.dart';
 import '../services/biometric_service.dart';
@@ -17,24 +24,92 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _editName(BuildContext context) async {
     final settings = context.read<SettingsProvider>();
     final ctrl = TextEditingController(text: settings.name ?? '');
+    final formKey = GlobalKey<FormState>();
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(tr('Your name')),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: ctrl,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            validator: validateName,
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Save'))),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(c, true);
+            },
+            child: Text(tr('Save')),
+          ),
         ],
       ),
     );
-    if (ok == true && ctrl.text.trim().isNotEmpty) {
-      await settings.setName(ctrl.text);
+    if (ok == true) {
+      await settings.setName(cleanName(ctrl.text));
     }
+  }
+
+  Future<void> _editRecovery(BuildContext context) async {
+    final settings = context.read<SettingsProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final answer = TextEditingController();
+    var question = recoveryQuestions.first;
+    final formKey = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setDialog) => AlertDialog(
+          title: Text(tr('Recovery question')),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: RecoveryQuestionFields(
+                question: question,
+                onQuestionChanged: (q) => setDialog(() => question = q),
+                answer: answer,
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) Navigator.pop(c, true);
+              },
+              child: Text(tr('Save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      await settings.setRecovery(question, answer.text);
+      messenger.showSnackBar(SnackBar(content: Text(tr('Recovery question saved'))));
+    }
+  }
+
+  Future<void> _testAi(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(content: Text(tr('Testing the AI connection...'))));
+    final result = await AiService().testConnection();
+    messenger.hideCurrentSnackBar();
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: Icon(result == null ? Icons.check_circle : Icons.error_outline,
+            color: result == null ? AppColors.income : AppColors.expense, size: 40),
+        title: Text(result == null ? tr('AI is working') : tr('AI is not working')),
+        content: Text(result == null ? tr('The app connected to the Claude API successfully.') : tr(result)),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('OK')))],
+      ),
+    );
   }
 
   Future<void> _togglePin(BuildContext context, bool turnOn) async {
@@ -175,6 +250,13 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => _changePassword(context),
           ),
           ListTile(
+            leading: Icon(Icons.help_outline),
+            title: Text(tr('Recovery question')),
+            subtitle: Text(settings.needsRecovery ? tr('Not set yet') : tr('Set')),
+            trailing: Icon(Icons.chevron_right),
+            onTap: () => _editRecovery(context),
+          ),
+          ListTile(
             leading: Icon(Icons.logout, color: AppColors.expense),
             title: Text(tr('Log out'), style: TextStyle(color: AppColors.expense)),
             onTap: () => confirmLogout(context),
@@ -236,6 +318,12 @@ class SettingsScreen extends StatelessWidget {
               onChanged: (v) => _toggleBiometric(context, v),
             ),
           _Header('Data'),
+          ListTile(
+            leading: Icon(Icons.wifi_tethering),
+            title: Text(tr('Test AI connection')),
+            subtitle: Text(tr('Checks the API key and internet connection')),
+            onTap: () => _testAi(context),
+          ),
           ListTile(
             leading: Icon(Icons.dataset_outlined),
             title: Text(tr('Load demo data')),
@@ -300,6 +388,11 @@ class _Header extends StatelessWidget {
 /// Asks for confirmation, closes open pages and logs out.
 Future<void> confirmLogout(BuildContext context) async {
   final settings = context.read<SettingsProvider>();
+  final tx = context.read<TransactionProvider>();
+  final budgets = context.read<BudgetProvider>();
+  final goals = context.read<GoalsProvider>();
+  final recurring = context.read<RecurringProvider>();
+  final insights = context.read<InsightsProvider>();
   final nav = Navigator.of(context);
   final ok = await showDialog<bool>(
     context: context,
@@ -315,4 +408,10 @@ Future<void> confirmLogout(BuildContext context) async {
   if (ok != true) return;
   nav.popUntil((route) => route.isFirst);
   await settings.logout();
+  // Remove this user's data from memory (the database keeps it for next login)
+  tx.clear();
+  budgets.clear();
+  goals.clear();
+  recurring.clear();
+  insights.clear();
 }

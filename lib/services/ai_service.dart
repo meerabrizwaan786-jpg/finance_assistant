@@ -1,4 +1,7 @@
-﻿import 'dart:convert';
+﻿import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import '../core/strings.dart';
@@ -12,7 +15,8 @@ class AiException implements Exception {
 
 class AiService {
   static const _url = 'https://api.anthropic.com/v1/messages';
-  static const _model = 'claude-haiku-5-5';
+  // The first model is used; the second is tried only if the first is not available
+  static const _models = ['claude-haiku-5-5', 'claude-sonnet-5-5'];
 
   static const _insightsPrompt = """
 You are a friendly personal finance coach for a university student in Pakistan.
@@ -42,46 +46,113 @@ Mention real numbers from the data when helpful. If the summary does not contain
 Do not give investment advice and do not invent data.
 """;
 
+  /// Reads the key from .env and removes spaces, quotes, hidden characters
+  /// and Windows line endings that would break the request.
+  static String _apiKey() {
+    for (final e in dotenv.isInitialized ? dotenv.env.entries : const <MapEntry<String, String>>[]) {
+      final name = e.key.replaceAll('\uFEFF', '').trim();
+      if (name == 'ANTHROPIC_API_KEY') {
+        return e.value.replaceAll('"', '').replaceAll("'", '').replaceAll('\r', '').trim();
+      }
+    }
+    return '';
+  }
+
+  /// Reads Anthropic's own error message from a failed response.
+  static String _apiMessage(String body) {
+    try {
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      return ((data['error'] as Map<String, dynamic>?)?['message'] as String?) ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   Future<String> _send({
     String? system,
     required List<Map<String, String>> messages,
     int maxTokens = 600,
   }) async {
-    final key = dotenv.env['ANTHROPIC_API_KEY'] ?? '';
+    final key = _apiKey();
     if (key.isEmpty) throw AiException('API key is missing from the .env file.');
 
-    final body = <String, dynamic>{
-      'model': _model,
-      'max_tokens': maxTokens,
-      'messages': messages,
-    };
-    if (system != null) body['system'] = system;
+    for (var i = 0; i < _models.length; i++) {
+      final body = <String, dynamic>{
+        'model': _models[i],
+        'max_tokens': maxTokens,
+        'messages': messages,
+      };
+      if (system != null) body['system'] = system;
 
-    final res = await http
-        .post(
-          Uri.parse(_url),
-          headers: {
-            'x-api-key': key,
-            'anthropic-version': '2023-06-01',
-            'content-type': 'application/json',
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 30));
+      final http.Response res;
+      try {
+        res = await http
+            .post(
+              Uri.parse(_url),
+              headers: {
+                'x-api-key': key,
+                'anthropic-version': '2023-06-01',
+                'content-type': 'application/json',
+              },
+              body: jsonEncode(body),
+            )
+            .timeout(const Duration(seconds: 40));
+      } on TimeoutException {
+        throw AiException('The request took too long. Check your internet and try again.');
+      } on SocketException {
+        throw AiException('No internet connection. Connect to Wi-Fi or mobile data and try again.');
+      } on HandshakeException {
+        throw AiException("Secure connection failed. Check that the phone's date and time are correct.");
+      } on http.ClientException catch (e) {
+        debugPrint('AI network error: $e');
+        throw AiException('No internet connection. Connect to Wi-Fi or mobile data and try again.');
+      }
 
-    if (res.statusCode == 401) throw AiException('The API key is not valid.');
-    if (res.statusCode == 429) throw AiException('Too many requests. Please wait a minute and try again.');
-    if (res.statusCode >= 500) throw AiException('The AI service is busy. Please try again shortly.');
-    if (res.statusCode != 200) throw AiException('AI request failed (code ${res.statusCode}).');
+      final text = utf8.decode(res.bodyBytes);
+      if (res.statusCode == 200) {
+        final data = jsonDecode(text) as Map<String, dynamic>;
+        final content = (data['content'] as List?) ?? const [];
+        final reply = content
+            .where((c) => c is Map && c['type'] == 'text')
+            .map((c) => c['text'] as String)
+            .join('\n')
+            .replaceAll('**', '')
+            .trim();
+        if (reply.isEmpty) throw AiException('The AI returned an empty answer. Please try again.');
+        return reply;
+      }
 
-    final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-    final content = data['content'] as List;
-    return content
-        .where((c) => c['type'] == 'text')
-        .map((c) => c['text'] as String)
-        .join('\n')
-        .replaceAll('**', '')
-        .trim();
+      final apiMessage = _apiMessage(text);
+      debugPrint('AI error ${res.statusCode}: $apiMessage');
+      // Model not available for this key: try the next model
+      if (res.statusCode == 404 && i < _models.length - 1) continue;
+      if (res.statusCode == 401) throw AiException('The API key is not valid. Check the key in the .env file.');
+      if (res.statusCode == 403) throw AiException('This API key is not allowed to use the AI. Check your Claude Console account.');
+      if (res.statusCode == 400 && apiMessage.toLowerCase().contains('credit')) {
+        throw AiException('Your API credit is too low. Add credit in the Claude Console (Billing).');
+      }
+      if (res.statusCode == 429) throw AiException('Too many requests. Please wait a minute and try again.');
+      if (res.statusCode >= 500) throw AiException('The AI service is busy. Please try again shortly.');
+      throw AiException(apiMessage.isEmpty
+          ? 'AI request failed (code ${res.statusCode}).'
+          : 'AI request failed: $apiMessage');
+    }
+    throw AiException('No AI model is available for this API key.');
+  }
+
+  /// Sends a tiny request. Returns null when the AI works, otherwise the reason.
+  Future<String?> testConnection() async {
+    try {
+      await _send(messages: [
+        {'role': 'user', 'content': 'Reply with the word OK.'}
+      ], maxTokens: 10);
+      return null;
+    } on AiException catch (e) {
+      return e.message;
+    } catch (e) {
+      debugPrint('AI test error: $e');
+      return 'Could not reach the AI. Check your internet connection and try again.';
+    }
   }
 
   static const _urduInsights =

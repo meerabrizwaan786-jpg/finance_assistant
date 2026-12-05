@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import '../core/strings.dart';
+import '../core/validators.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../providers/settings_provider.dart';
@@ -22,11 +23,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 
   void _start() {
-    final name = _ctrl.text.trim();
-    if (name.isEmpty) {
-      setState(() => _error = tr('Please enter your name'));
+    final error = validateName(_ctrl.text);
+    if (error != null) {
+      setState(() => _error = error);
       return;
     }
+    final name = cleanName(_ctrl.text);
     context.read<SettingsProvider>().setName(name);
   }
 

@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import '../core/strings.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/budget_alerts_card.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
@@ -67,6 +68,7 @@ class BudgetScreen extends StatelessWidget {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 0, 16, 90),
         children: [
+          BudgetAlertsCard(),
           Card(
             color: context.softBg,
             child: Padding(

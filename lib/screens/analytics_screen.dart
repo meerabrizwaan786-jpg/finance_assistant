@@ -150,27 +150,22 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           // Income and expense cards
           Row(
             children: [
-              _statCard('Total income', income, const [AppColors.primary, Color(0xFF8E63F5)], Icons.account_balance_wallet_outlined),
+              _statCard('Total income', income, const [AppColors.primary, AppColors.dark], Icons.account_balance_wallet_outlined),
               const SizedBox(width: 12),
               _statCard('Total expense', total, const [AppColors.accent, Color(0xFFFF9F68)], Icons.shopping_bag_outlined),
             ],
           ),
           const SizedBox(height: 12),
 
-          if (total == 0)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    Icon(Icons.pie_chart_outline, size: 56, color: AppColors.primary.withValues(alpha: 0.4)),
-                    const SizedBox(height: 8),
-                    Text(tr('No expenses in this month yet.'), textAlign: TextAlign.center),
-                  ],
-                ),
-              ),
-            )
-          else ...[
+          // Income vs expenses for the last 6 months (always shown)
+          _IncomeExpenseChart(tx: tx, endMonth: _month),
+          const SizedBox(height: 12),
+
+          // Expenses per category with budget limits (empty message if none)
+          _CategoryBars(totals: totals, limits: context.watch<BudgetProvider>().limits),
+          const SizedBox(height: 12),
+
+          if (total > 0) ...[
             // Donut chart with legend
             Card(
               child: Padding(
@@ -359,17 +354,222 @@ class _DailyBarChart extends StatelessWidget {
               barRods: [
                 BarChartRodData(
                   toY: (daily[d] ?? 0).toDouble(),
-                  gradient: const LinearGradient(
-                    colors: [AppColors.primary, AppColors.blue],
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                  ),
-                  width: 6,
+                  color: AppColors.expense,
+                  width: 7,
                   borderRadius: BorderRadius.circular(3),
                 ),
               ],
             ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// Grouped bar chart: income (green) and expenses (red) for 6 months ending at [endMonth].
+class _IncomeExpenseChart extends StatelessWidget {
+  final TransactionProvider tx;
+  final DateTime endMonth;
+  const _IncomeExpenseChart({required this.tx, required this.endMonth});
+
+  @override
+  Widget build(BuildContext context) {
+    final months = [for (var i = 5; i >= 0; i--) DateTime(endMonth.year, endMonth.month - i)];
+    final income = [for (final m in months) tx.monthIncome(m)];
+    final expense = [for (final m in months) tx.monthExpense(m)];
+    final maxValue = [...income, ...expense].fold(0, (a, b) => a > b ? a : b);
+
+    Widget legend(Color c, String label) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(width: 4),
+            Text(tr(label), style: const TextStyle(fontSize: 12)),
+          ],
+        );
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(tr('Income vs expenses'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                ),
+                legend(AppColors.income, 'Income'),
+                const SizedBox(width: 10),
+                legend(AppColors.expense, 'Expenses'),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(tr('Last 6 months'), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+            const SizedBox(height: 16),
+            if (maxValue == 0)
+              SizedBox(
+                height: 120,
+                child: Center(
+                  child: Text(tr('No income or expenses in these months yet.'),
+                      textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
+                ),
+              )
+            else
+              SizedBox(
+                height: 200,
+                child: BarChart(
+                  BarChartData(
+                    maxY: maxValue * 1.2,
+                    alignment: BarChartAlignment.spaceAround,
+                    gridData: FlGridData(show: true, drawVerticalLine: false),
+                    borderData: FlBorderData(show: false),
+                    titlesData: FlTitlesData(
+                      leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                      rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                      topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 24,
+                          getTitlesWidget: (value, meta) {
+                            final i = value.toInt();
+                            if (i < 0 || i >= months.length) return const SizedBox.shrink();
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(shortMonth(months[i]), style: const TextStyle(fontSize: 11)),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    barTouchData: BarTouchData(
+                      touchTooltipData: BarTouchTooltipData(
+                        getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
+                          '${rodIndex == 0 ? tr('Income') : tr('Expenses')}\n${formatMoney(rod.toY.toInt())}',
+                          const TextStyle(color: Colors.white, fontSize: 12),
+                        ),
+                      ),
+                    ),
+                    barGroups: [
+                      for (var i = 0; i < months.length; i++)
+                        BarChartGroupData(
+                          x: i,
+                          barsSpace: 4,
+                          barRods: [
+                            BarChartRodData(
+                              toY: income[i].toDouble(),
+                              color: AppColors.income,
+                              width: 12,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            BarChartRodData(
+                              toY: expense[i].toDouble(),
+                              color: AppColors.expense,
+                              width: 12,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Horizontal bars: one per expense category, with amount and budget limit.
+class _CategoryBars extends StatelessWidget {
+  final Map<String, int> totals;
+  final Map<String, int> limits;
+  const _CategoryBars({required this.totals, required this.limits});
+
+  @override
+  Widget build(BuildContext context) {
+    final sorted = totals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final maxValue = sorted.isEmpty ? 0 : sorted.first.value;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr('Expenses by category'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 12),
+            if (sorted.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Center(
+                  child: Text(tr('No expenses in this month yet.'),
+                      style: TextStyle(color: Colors.grey.shade600)),
+                ),
+              )
+            else
+              for (final e in sorted)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(categoryInfo(e.key).icon, size: 18, color: categoryInfo(e.key).color),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(trCat(e.key), style: const TextStyle(fontWeight: FontWeight.w600))),
+                          Text(formatMoney(e.value), style: const TextStyle(fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      LayoutBuilder(
+                        builder: (context, box) {
+                          final fraction = maxValue == 0 ? 0.0 : e.value / maxValue;
+                          return Stack(
+                            children: [
+                              Container(
+                                height: 12,
+                                width: box.maxWidth,
+                                decoration: BoxDecoration(
+                                  color: categoryInfo(e.key).color.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                              Container(
+                                height: 12,
+                                width: box.maxWidth * fraction,
+                                decoration: BoxDecoration(
+                                  color: categoryInfo(e.key).color,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      if (limits[e.key] != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            e.value > limits[e.key]!
+                                ? tr('Limit {0} | Over by {1}', [formatMoney(limits[e.key]!), formatMoney(e.value - limits[e.key]!)])
+                                : tr('Limit {0} | {1} left', [formatMoney(limits[e.key]!), formatMoney(limits[e.key]! - e.value)]),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: e.value > limits[e.key]! ? AppColors.expense : Colors.grey.shade600,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+          ],
+        ),
       ),
     );
   }

@@ -9,6 +9,7 @@ import '../providers/budget_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/budget_alerts_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/goals_summary_card.dart';
 import '../widgets/transaction_tile.dart';
@@ -90,6 +91,8 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 const _QuickActions(),
+                const SizedBox(height: 12),
+                const BudgetAlertsCard(),
                 if (totalBudget > 0) ...[
                   const SizedBox(height: 12),
                   _BudgetLeftCard(spent: monthExpense, total: totalBudget),

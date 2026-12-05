@@ -15,17 +15,22 @@ import 'screens/auth_screens.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await dotenv.load(fileName: '.env');
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (e) {
+    // The app still works without the key; AI screens explain what is missing
+    debugPrint('Could not load .env: $e');
+  }
   await initializeDateFormatting(); // month names in English and Urdu
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => SettingsProvider()..load()),
-        ChangeNotifierProvider(create: (_) => TransactionProvider()..load()),
-        ChangeNotifierProvider(create: (_) => BudgetProvider()..load()),
+        ChangeNotifierProvider(create: (_) => TransactionProvider()),
+        ChangeNotifierProvider(create: (_) => BudgetProvider()),
         ChangeNotifierProvider(create: (_) => InsightsProvider()),
-        ChangeNotifierProvider(create: (_) => RecurringProvider()..load()),
-        ChangeNotifierProvider(create: (_) => GoalsProvider()..load()),
+        ChangeNotifierProvider(create: (_) => RecurringProvider()),
+        ChangeNotifierProvider(create: (_) => GoalsProvider()),
       ],
       child: const FinanceApp(),
     ),
