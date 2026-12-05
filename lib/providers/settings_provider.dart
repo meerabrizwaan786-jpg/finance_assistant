@@ -1,4 +1,5 @@
 ﻿import 'dart:convert';
+import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,7 +17,14 @@ class SettingsProvider extends ChangeNotifier {
   bool get isUrdu => language == 'ur';
 
   bool get pinEnabled => _pinHash != null;
-  bool get isLocked => loaded && pinEnabled && !unlocked;
+  // Local account (stored only on this phone)
+  String? email;
+  String? _pwHash;
+  String? _pwSalt;
+  bool loggedIn = false;
+
+  bool get hasAccount => email != null && _pwHash != null;
+  bool get isLocked => loaded && loggedIn && pinEnabled && !unlocked;
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -25,6 +33,10 @@ class SettingsProvider extends ChangeNotifier {
     themeMode = ThemeMode.values[prefs.getInt('theme_mode') ?? 0];
     language = prefs.getString('language') ?? 'en';
     biometric = prefs.getBool('biometric') ?? false;
+    email = prefs.getString('account_email');
+    _pwHash = prefs.getString('account_hash');
+    _pwSalt = prefs.getString('account_salt');
+    loggedIn = prefs.getBool('logged_in') ?? false;
     S.urdu = isUrdu;
     loaded = true;
     notifyListeners();
@@ -34,6 +46,75 @@ class SettingsProvider extends ChangeNotifier {
     name = value.trim();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('user_name', name!);
+    notifyListeners();
+  }
+
+  // ---------- Account ----------
+  // Passwords are never stored: only a SHA-256 hash with a random salt.
+  String _hashPassword(String password, String salt) =>
+      sha256.convert(utf8.encode('$salt:$password')).toString();
+
+  Future<void> signUp(String newName, String newEmail, String password) async {
+    final rnd = Random.secure();
+    final salt = base64UrlEncode(List<int>.generate(16, (_) => rnd.nextInt(256)));
+    name = newName.trim();
+    email = newEmail.trim().toLowerCase();
+    _pwSalt = salt;
+    _pwHash = _hashPassword(password, salt);
+    loggedIn = true;
+    unlocked = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user_name', name!);
+    await prefs.setString('account_email', email!);
+    await prefs.setString('account_salt', salt);
+    await prefs.setString('account_hash', _pwHash!);
+    await prefs.setBool('logged_in', true);
+    notifyListeners();
+  }
+
+  bool _passwordMatches(String password) =>
+      _pwSalt != null && _pwHash == _hashPassword(password, _pwSalt!);
+
+  Future<bool> login(String loginEmail, String password) async {
+    if (loginEmail.trim().toLowerCase() != email || !_passwordMatches(password)) return false;
+    loggedIn = true;
+    unlocked = true; // the password is stronger than the PIN
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('logged_in', true);
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> logout() async {
+    loggedIn = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('logged_in', false);
+    notifyListeners();
+  }
+
+  Future<bool> changePassword(String current, String newPassword) async {
+    if (!_passwordMatches(current)) return false;
+    _pwHash = _hashPassword(newPassword, _pwSalt!);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('account_hash', _pwHash!);
+    return true;
+  }
+
+  /// Deletes the account and all settings (used by "Forgot password").
+  Future<void> resetEverything() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
+    name = null;
+    email = null;
+    _pwHash = null;
+    _pwSalt = null;
+    _pinHash = null;
+    loggedIn = false;
+    unlocked = false;
+    biometric = false;
+    themeMode = ThemeMode.system;
+    language = 'en';
+    S.urdu = false;
     notifyListeners();
   }
 

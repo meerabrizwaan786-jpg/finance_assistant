@@ -7,6 +7,14 @@ class DatabaseHelper {
 
   Database? _db;
 
+  /// Deletes every row in every table (used when resetting the app).
+  Future<void> wipeAll() async {
+    final db = await database;
+    for (final table in ['transactions', 'budgets', 'recurring', 'goals']) {
+      await db.delete(table);
+    }
+  }
+
   Future<Database> get database async => _db ??= await _open();
 
   Future<Database> _open() async {

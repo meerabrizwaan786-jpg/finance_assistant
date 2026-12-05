@@ -11,7 +11,7 @@ import 'providers/settings_provider.dart';
 import 'providers/transaction_provider.dart';
 import 'screens/main_shell.dart';
 import 'screens/pin_screen.dart';
-import 'screens/welcome_screen.dart';
+import 'screens/auth_screens.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,8 +72,10 @@ class _FinanceAppState extends State<FinanceApp> with WidgetsBindingObserver {
     Widget home;
     if (!settings.loaded) {
       home = const Scaffold(body: Center(child: CircularProgressIndicator()));
-    } else if (settings.name == null || settings.name!.isEmpty) {
-      home = const WelcomeScreen();
+    } else if (!settings.hasAccount) {
+      home = const SignupScreen();
+    } else if (!settings.loggedIn) {
+      home = const LoginScreen();
     } else {
       home = const MainShell();
     }

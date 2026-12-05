@@ -104,6 +104,14 @@ class AppDrawer extends StatelessWidget {
                   },
                 ),
                 pageItem(Icons.settings_outlined, 'Settings', const SettingsScreen()),
+                ListTile(
+                  leading: const Icon(Icons.logout, color: AppColors.expense),
+                  title: Text(tr('Log out'), style: const TextStyle(color: AppColors.expense)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    confirmLogout(context);
+                  },
+                ),
               ],
             ),
           ),

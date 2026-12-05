@@ -52,6 +52,40 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _changePassword(BuildContext context) async {
+    final settings = context.read<SettingsProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final current = TextEditingController();
+    final next = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Change password')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: current, obscureText: true, decoration: InputDecoration(labelText: tr('Current password'))),
+            SizedBox(height: 12),
+            TextField(controller: next, obscureText: true, decoration: InputDecoration(labelText: tr('New password'))),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Save'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (next.text.length < 6) {
+      messenger.showSnackBar(SnackBar(content: Text(tr('Password must be at least 6 characters'))));
+      return;
+    }
+    final changed = await settings.changePassword(current.text, next.text);
+    messenger.showSnackBar(SnackBar(
+      content: Text(changed ? tr('Password changed') : tr('Current password is wrong')),
+    ));
+  }
+
   Future<void> _toggleBiometric(BuildContext context, bool turnOn) async {
     final settings = context.read<SettingsProvider>();
     final messenger = ScaffoldMessenger.of(context);
@@ -128,6 +162,22 @@ class SettingsScreen extends StatelessWidget {
             subtitle: Text(settings.name ?? ''),
             trailing: Icon(Icons.edit),
             onTap: () => _editName(context),
+          ),
+          ListTile(
+            leading: Icon(Icons.email_outlined),
+            title: Text(tr('Email')),
+            subtitle: Text(settings.email ?? ''),
+          ),
+          ListTile(
+            leading: Icon(Icons.password),
+            title: Text(tr('Change password')),
+            trailing: Icon(Icons.chevron_right),
+            onTap: () => _changePassword(context),
+          ),
+          ListTile(
+            leading: Icon(Icons.logout, color: AppColors.expense),
+            title: Text(tr('Log out'), style: TextStyle(color: AppColors.expense)),
+            onTap: () => confirmLogout(context),
           ),
           _Header('Appearance'),
           Padding(
@@ -245,4 +295,24 @@ class _Header extends StatelessWidget {
               fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 1)),
     );
   }
+}
+
+/// Asks for confirmation, closes open pages and logs out.
+Future<void> confirmLogout(BuildContext context) async {
+  final settings = context.read<SettingsProvider>();
+  final nav = Navigator.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(tr('Log out?')),
+      content: Text(tr('You will need your email and password to log in again.')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+        TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Log out'))),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  nav.popUntil((route) => route.isFirst);
+  await settings.logout();
 }
