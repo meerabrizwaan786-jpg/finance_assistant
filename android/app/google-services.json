@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "9272516533",
+    "project_id": "finance-assistant-f21b7",
+    "storage_bucket": "finance-assistant-f21b7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:9272516533:android:6e42f786c81b2b451d83fc",
+        "android_client_info": {
+          "package_name": "com.example.finance_assistant"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBi9LcH8N5gidAFq66g78KcDKA8rjYNy2I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
