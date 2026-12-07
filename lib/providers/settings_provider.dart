@@ -1,6 +1,7 @@
 ﻿import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/session.dart';
@@ -16,6 +17,9 @@ const recoveryQuestions = [
 ];
 
 class SettingsProvider extends ChangeNotifier {
+  /// Set in main() when Firebase starts correctly.
+  static bool firebaseReady = false;
+
   final _users = UserRepository();
 
   // ----- Device settings -----
@@ -120,7 +124,7 @@ class SettingsProvider extends ChangeNotifier {
     name = user.name;
     email = user.email;
     loggedIn = true;
-    needsRecovery = !user.hasRecovery;
+    needsRecovery = false;
     _pinHash = prefs.getString(_pinKey(user.id));
     biometric = prefs.getBool(_bioKey(user.id)) ?? false;
     await prefs.setInt('current_user_id', user.id);
@@ -128,50 +132,145 @@ class SettingsProvider extends ChangeNotifier {
     lastEmail = user.email;
   }
 
-  // ---------- Sign up / log in / log out ----------
+  // ---------- Sign up / log in / log out (Firebase Authentication) ----------
+  // Firebase checks the email and password online. A local profile in the
+  // users table keeps this person's data on this phone and allows offline login.
+
+  static const _wrongCredentialCodes = {
+    'user-not-found',
+    'wrong-password',
+    'invalid-credential',
+    'invalid-login-credentials',
+    'INVALID_LOGIN_CREDENTIALS',
+  };
+
+  /// Turns a Firebase error into a message key for tr().
+  static String _authError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'email-already-in-use':
+        return 'An account with this email already exists. Please log in.';
+      case 'invalid-email':
+        return 'Please enter a valid email';
+      case 'weak-password':
+        return 'Password must be at least 6 characters';
+      case 'network-request-failed':
+        return 'No internet connection. Connect to the internet and try again.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please wait a few minutes and try again.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
+      case 'operation-not-allowed':
+        return 'Email login is not turned on in Firebase. Enable Email/Password in the Firebase console.';
+      case 'requires-recent-login':
+        return 'Please log out and log in again, then try once more.';
+    }
+    if (_wrongCredentialCodes.contains(e.code)) return 'Wrong email or password';
+    return 'Login failed. Please try again.';
+  }
+
+  bool _matches(UserAccount u, String password) => u.passwordHash == _hashPassword(password, u.salt);
+
+  /// Makes sure this phone has a local profile for the account and that its
+  /// saved password matches, so offline login keeps working.
+  Future<UserAccount> _ensureLocal(String emailLc, String? displayName, String password) async {
+    var local = await _users.findByEmail(emailLc);
+    if (local == null) {
+      final isFirstAccount = await _users.count() == 0;
+      final salt = _newSalt();
+      final id = await _users.create(
+        name: (displayName == null || displayName.trim().isEmpty) ? emailLc.split('@').first : displayName,
+        email: emailLc,
+        passwordHash: _hashPassword(password, salt),
+        salt: salt,
+      );
+      // The first account on this phone keeps data entered before accounts existed
+      if (isFirstAccount) await _users.claimUnownedData(id);
+    } else if (!_matches(local, password)) {
+      await _users.updatePassword(local.id, _hashPassword(password, local.salt));
+    }
+    return (await _users.findByEmail(emailLc))!;
+  }
+
+  Future<void> _finishLogin(UserAccount local) async {
+    final prefs = await SharedPreferences.getInstance();
+    await _startSession(local, prefs);
+    hasAccount = true;
+    unlocked = true; // the password is stronger than the PIN
+    needsRecovery = false; // password reset is done by email now
+    notifyListeners();
+  }
+
   /// Returns null on success, or an error message key.
   Future<String?> signUp({
     required String newName,
     required String newEmail,
     required String password,
-    required String question,
-    required String answer,
   }) async {
-    if (await _users.findByEmail(newEmail) != null) {
-      return 'An account with this email already exists. Please log in.';
+    final emailLc = newEmail.trim().toLowerCase();
+    if (!firebaseReady) return 'Online login is not available. Check your internet connection and try again.';
+    try {
+      final cred = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: emailLc, password: password);
+      await cred.user?.updateDisplayName(newName);
+      try {
+        await cred.user?.sendEmailVerification();
+      } catch (_) {}
+    } on FirebaseAuthException catch (e) {
+      return _authError(e);
     }
-    final isFirstAccount = await _users.count() == 0;
-    final salt = _newSalt();
-    final id = await _users.create(
-      name: newName,
-      email: newEmail,
-      passwordHash: _hashPassword(password, salt),
-      salt: salt,
-      question: question,
-      answerHash: _hashAnswer(answer, salt),
-    );
-    // The first account on this phone keeps any data entered before accounts existed
-    if (isFirstAccount) await _users.claimUnownedData(id);
-
-    final prefs = await SharedPreferences.getInstance();
-    await _startSession((await _users.findById(id))!, prefs);
-    hasAccount = true;
-    unlocked = true;
-    notifyListeners();
+    final local = await _ensureLocal(emailLc, newName, password);
+    if (local.name != newName) await _users.updateName(local.id, newName);
+    await _finishLogin((await _users.findById(local.id))!);
     return null;
   }
 
-  Future<bool> login(String loginEmail, String password) async {
-    final user = await _users.findByEmail(loginEmail);
-    if (user == null || user.passwordHash != _hashPassword(password, user.salt)) return false;
-    final prefs = await SharedPreferences.getInstance();
-    await _startSession(user, prefs);
-    unlocked = true; // the password is stronger than the PIN
-    notifyListeners();
-    return true;
+  /// Returns null on success, or an error message key.
+  Future<String?> login(String loginEmail, String password) async {
+    final emailLc = loginEmail.trim().toLowerCase();
+    var online = firebaseReady;
+    if (online) {
+      try {
+        final cred = await FirebaseAuth.instance
+            .signInWithEmailAndPassword(email: emailLc, password: password);
+        await _finishLogin(await _ensureLocal(emailLc, cred.user?.displayName, password));
+        return null;
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'network-request-failed') {
+          online = false; // no internet: check the password saved on this phone below
+        } else if (_wrongCredentialCodes.contains(e.code)) {
+          // An account made before Firebase was added: create it online with the same password
+          final local = await _users.findByEmail(emailLc);
+          if (local == null || !_matches(local, password)) return 'Wrong email or password';
+          try {
+            final cred = await FirebaseAuth.instance
+                .createUserWithEmailAndPassword(email: emailLc, password: password);
+            await cred.user?.updateDisplayName(local.name);
+            await _finishLogin(local);
+            return null;
+          } on FirebaseAuthException catch (e2) {
+            if (e2.code == 'email-already-in-use') return 'Wrong email or password';
+            return _authError(e2);
+          }
+        } else {
+          return _authError(e);
+        }
+      }
+    }
+    // Offline: use the password saved on this phone (from the last online login)
+    final local = await _users.findByEmail(emailLc);
+    if (local != null && _matches(local, password)) {
+      await _finishLogin(local);
+      return null;
+    }
+    return 'Wrong email or password';
   }
 
   Future<void> logout() async {
+    if (firebaseReady) {
+      try {
+        await FirebaseAuth.instance.signOut();
+      } catch (_) {}
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('current_user_id');
     Session.userId = 0;
@@ -185,34 +284,41 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> changePassword(String current, String newPassword) async {
-    final user = userId == null ? null : await _users.findById(userId!);
-    if (user == null || user.passwordHash != _hashPassword(current, user.salt)) return false;
-    await _users.updatePassword(user.id, _hashPassword(newPassword, user.salt));
-    return true;
+  /// Changes the password online (Firebase) and on this phone. Null means success.
+  Future<String?> changePassword(String current, String newPassword) async {
+    if (!firebaseReady || email == null || userId == null) {
+      return 'No internet connection. Connect to the internet and try again.';
+    }
+    try {
+      final auth = FirebaseAuth.instance;
+      var user = auth.currentUser;
+      if (user == null || user.email?.toLowerCase() != email) {
+        await auth.signInWithEmailAndPassword(email: email!, password: current);
+        user = auth.currentUser;
+      } else {
+        await user.reauthenticateWithCredential(
+            EmailAuthProvider.credential(email: email!, password: current));
+      }
+      await user!.updatePassword(newPassword);
+    } on FirebaseAuthException catch (e) {
+      if (_wrongCredentialCodes.contains(e.code)) return 'Current password is wrong';
+      return _authError(e);
+    }
+    final local = await _users.findById(userId!);
+    if (local != null) await _users.updatePassword(local.id, _hashPassword(newPassword, local.salt));
+    return null;
   }
 
-  // ---------- Forgot password (no data is touched) ----------
-  /// The recovery question of an account, or null if the email is unknown.
-  /// Returns '' when the account exists but has no question yet.
-  Future<String?> recoveryQuestionFor(String loginEmail) async {
-    final user = await _users.findByEmail(loginEmail);
-    if (user == null) return null;
-    return user.question ?? '';
-  }
-
-  /// Checks the answer and sets a new password. Only the password changes:
-  /// the account id and all its data stay exactly the same.
-  Future<bool> resetPassword(String loginEmail, String answer, String newPassword) async {
-    final user = await _users.findByEmail(loginEmail);
-    if (user == null || !user.hasRecovery) return false;
-    if (user.answerHash != _hashAnswer(answer, user.salt)) return false;
-    await _users.updatePassword(user.id, _hashPassword(newPassword, user.salt));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('last_email', user.email);
-    lastEmail = user.email;
-    notifyListeners();
-    return true;
+  /// Sends Firebase's password reset email. The account and its data are not changed.
+  Future<String?> sendPasswordReset(String loginEmail) async {
+    if (!firebaseReady) return 'Online login is not available. Check your internet connection and try again.';
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: loginEmail.trim().toLowerCase());
+      return null;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found') return 'No account with this email.';
+      return _authError(e);
+    }
   }
 
   Future<void> setRecovery(String question, String answer) async {

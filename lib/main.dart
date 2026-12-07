@@ -1,8 +1,10 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'core/app_theme.dart';
+import 'firebase_options.dart';
 import 'providers/budget_provider.dart';
 import 'providers/goals_provider.dart';
 import 'providers/insights_provider.dart';
@@ -22,6 +24,14 @@ Future<void> main() async {
     debugPrint('Could not load .env: $e');
   }
   await initializeDateFormatting(); // month names in English and Urdu
+  try {
+    // Online login (Firebase Authentication). Created by "flutterfire configure".
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    SettingsProvider.firebaseReady = true;
+  } catch (e) {
+    // The app still works offline with accounts saved on this phone
+    debugPrint('Firebase could not start: $e');
+  }
   runApp(
     MultiProvider(
       providers: [

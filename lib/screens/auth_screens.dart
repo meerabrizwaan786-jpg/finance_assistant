@@ -183,8 +183,6 @@ class _SignupScreenState extends State<SignupScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
-  final _answer = TextEditingController();
-  String _question = recoveryQuestions.first;
   String? _error;
   bool _busy = false;
 
@@ -202,7 +200,6 @@ class _SignupScreenState extends State<SignupScreen> {
     _email.dispose();
     _password.dispose();
     _confirm.dispose();
-    _answer.dispose();
     super.dispose();
   }
 
@@ -217,8 +214,6 @@ class _SignupScreenState extends State<SignupScreen> {
           newName: cleanName(_name.text),
           newEmail: _email.text,
           password: _password.text,
-          question: _question,
-          answer: _answer.text,
         );
     if (!mounted) return;
     if (error != null) {
@@ -266,12 +261,6 @@ class _SignupScreenState extends State<SignupScreen> {
               controller: _confirm,
               label: tr('Confirm password'),
               validator: (v) => v != _password.text ? tr('Passwords do not match') : null,
-            ),
-            const SizedBox(height: 12),
-            RecoveryQuestionFields(
-              question: _question,
-              onQuestionChanged: (q) => setState(() => _question = q),
-              answer: _answer,
             ),
             if (_error != null)
               Padding(
@@ -334,11 +323,11 @@ class _LoginScreenState extends State<LoginScreen> {
       _busy = true;
       _error = null;
     });
-    final ok = await context.read<SettingsProvider>().login(_email.text, _password.text);
-    if (!ok && mounted) {
+    final error = await context.read<SettingsProvider>().login(_email.text, _password.text);
+    if (error != null && mounted) {
       setState(() {
         _busy = false;
-        _error = tr('Wrong email or password');
+        _error = tr(error);
       });
     }
   }
@@ -352,7 +341,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (email != null && mounted) {
       _email.text = email;
       _password.clear();
-      messenger.showSnackBar(SnackBar(content: Text(tr('Password updated. Please log in with your new password.'))));
+      messenger.showSnackBar(SnackBar(content: Text(tr('After changing your password from the email, log in here with the new password.'))));
     }
   }
 
@@ -410,8 +399,8 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 // ======================= FORGOT PASSWORD =======================
-/// Step 1: email. Step 2: answer the recovery question and choose a new password.
-/// Only the password changes; the account and all its data stay the same.
+/// Sends Firebase's password reset email. Only the password changes;
+/// the account and all its data stay the same.
 class ForgotPasswordScreen extends StatefulWidget {
   final String initialEmail;
   const ForgotPasswordScreen({super.key, this.initialEmail = ''});
@@ -423,12 +412,9 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _email;
-  final _answer = TextEditingController();
-  final _password = TextEditingController();
-  final _confirm = TextEditingController();
-  String? _question; // set after the email is found
   String? _error;
   bool _busy = false;
+  bool _sent = false;
 
   @override
   void initState() {
@@ -439,52 +425,29 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   void dispose() {
     _email.dispose();
-    _answer.dispose();
-    _password.dispose();
-    _confirm.dispose();
     super.dispose();
   }
 
-  Future<void> _findAccount() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _busy = true);
-    final q = await context.read<SettingsProvider>().recoveryQuestionFor(_email.text);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      if (q == null) {
-        _error = tr('No account with this email on this phone.');
-      } else if (q.isEmpty) {
-        _error = tr('This account has no recovery question yet. Log in on this phone and set one in Settings.');
-      } else {
-        _error = null;
-        _question = q;
-      }
-    });
-  }
-
-  Future<void> _reset() async {
+  Future<void> _send() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _busy = true;
       _error = null;
     });
-    final nav = Navigator.of(context);
-    final ok = await context.read<SettingsProvider>().resetPassword(_email.text, _answer.text, _password.text);
+    final error = await context.read<SettingsProvider>().sendPasswordReset(_email.text);
     if (!mounted) return;
-    if (ok) {
-      nav.pop(_email.text.trim().toLowerCase());
-    } else {
-      setState(() {
-        _busy = false;
-        _error = tr('The answer is not correct.');
-      });
-    }
+    setState(() {
+      _busy = false;
+      if (error == null) {
+        _sent = true;
+      } else {
+        _error = tr(error);
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final step2 = _question != null;
     return _AuthLayout(
       title: tr('Reset password'),
       subtitle: tr('Your account and all your data will be kept.'),
@@ -494,31 +457,29 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextFormField(
-              controller: _email,
-              enabled: !step2,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(labelText: tr('Email'), prefixIcon: const Icon(Icons.email_outlined)),
-              validator: validateEmail,
-            ),
-            if (step2) ...[
-              const SizedBox(height: 16),
-              Text(tr(_question!), style: const TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
+            if (!_sent) ...[
+              Text(tr("Enter your email and we will send you a link to choose a new password.")),
+              const SizedBox(height: 12),
               TextFormField(
-                controller: _answer,
-                decoration: InputDecoration(labelText: tr('Your answer'), prefixIcon: const Icon(Icons.key_outlined)),
-                validator: (v) => (v ?? '').trim().isEmpty ? tr('Please enter an answer') : null,
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _send(),
+                decoration: InputDecoration(labelText: tr('Email'), prefixIcon: const Icon(Icons.email_outlined)),
+                validator: validateEmail,
               ),
+            ] else ...[
+              const Icon(Icons.mark_email_read_outlined, size: 56, color: AppColors.income),
               const SizedBox(height: 12),
-              _PasswordField(controller: _password, label: tr('New password'), validator: validatePassword),
-              const SizedBox(height: 12),
-              _PasswordField(
-                controller: _confirm,
-                label: tr('Confirm password'),
-                action: TextInputAction.done,
-                onSubmit: _reset,
-                validator: (v) => v != _password.text ? tr('Passwords do not match') : null,
+              Text(
+                tr('We sent a password reset link to {0}.', [_email.text.trim()]),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                tr('Open the email, choose a new password, then come back and log in. Check your spam folder if you do not see it.'),
+                textAlign: TextAlign.center,
               ),
             ],
             if (_error != null)
@@ -530,9 +491,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ),
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: _busy ? null : (step2 ? _reset : _findAccount),
+              onPressed: _busy
+                  ? null
+                  : (_sent ? () => Navigator.pop(context, _email.text.trim().toLowerCase()) : _send),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              child: Text(step2 ? tr('Save new password') : tr('Continue')),
+              child: Text(_sent ? tr('Back to log in') : tr('Send reset link')),
             ),
           ],
         ),

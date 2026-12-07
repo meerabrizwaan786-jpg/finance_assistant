@@ -12,7 +12,6 @@ import '../providers/insights_provider.dart';
 import '../providers/recurring_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../services/ai_service.dart';
-import 'auth_screens.dart';
 import 'goals_screen.dart';
 import 'pin_screen.dart';
 import '../services/biometric_service.dart';
@@ -52,45 +51,6 @@ class SettingsScreen extends StatelessWidget {
     );
     if (ok == true) {
       await settings.setName(cleanName(ctrl.text));
-    }
-  }
-
-  Future<void> _editRecovery(BuildContext context) async {
-    final settings = context.read<SettingsProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    final answer = TextEditingController();
-    var question = recoveryQuestions.first;
-    final formKey = GlobalKey<FormState>();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, setDialog) => AlertDialog(
-          title: Text(tr('Recovery question')),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: RecoveryQuestionFields(
-                question: question,
-                onQuestionChanged: (q) => setDialog(() => question = q),
-                answer: answer,
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
-            FilledButton(
-              onPressed: () {
-                if (formKey.currentState!.validate()) Navigator.pop(c, true);
-              },
-              child: Text(tr('Save')),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (ok == true) {
-      await settings.setRecovery(question, answer.text);
-      messenger.showSnackBar(SnackBar(content: Text(tr('Recovery question saved'))));
     }
   }
 
@@ -155,9 +115,9 @@ class SettingsScreen extends StatelessWidget {
       messenger.showSnackBar(SnackBar(content: Text(tr('Password must be at least 6 characters'))));
       return;
     }
-    final changed = await settings.changePassword(current.text, next.text);
+    final error = await settings.changePassword(current.text, next.text);
     messenger.showSnackBar(SnackBar(
-      content: Text(changed ? tr('Password changed') : tr('Current password is wrong')),
+      content: Text(error == null ? tr('Password changed') : tr(error)),
     ));
   }
 
@@ -248,13 +208,6 @@ class SettingsScreen extends StatelessWidget {
             title: Text(tr('Change password')),
             trailing: Icon(Icons.chevron_right),
             onTap: () => _changePassword(context),
-          ),
-          ListTile(
-            leading: Icon(Icons.help_outline),
-            title: Text(tr('Recovery question')),
-            subtitle: Text(settings.needsRecovery ? tr('Not set yet') : tr('Set')),
-            trailing: Icon(Icons.chevron_right),
-            onTap: () => _editRecovery(context),
           ),
           ListTile(
             leading: Icon(Icons.logout, color: AppColors.expense),
