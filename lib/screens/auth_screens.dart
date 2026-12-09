@@ -54,7 +54,7 @@ class _AuthLayout extends StatelessWidget {
                           const Icon(Icons.lock_outline, size: 14, color: Colors.white70),
                           const SizedBox(width: 4),
                           Flexible(
-                            child: Text(tr('Your account is stored securely on this phone.'),
+                            child: Text(tr('Your account and data are stored securely in Firebase.'),
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(color: Colors.white70, fontSize: 12)),
                           ),
@@ -229,7 +229,6 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hasAccount = context.watch<SettingsProvider>().hasAccount;
     return _AuthLayout(
       title: tr('Create your account'),
       subtitle: tr('Track spending, stay on budget and get smart AI advice.'),
@@ -275,8 +274,7 @@ class _SignupScreenState extends State<SignupScreen> {
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
               child: Text(tr('Create account')),
             ),
-            if (hasAccount)
-              TextButton(
+            TextButton(
                 onPressed: () => Navigator.of(context).canPop()
                     ? Navigator.pop(context)
                     : Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),

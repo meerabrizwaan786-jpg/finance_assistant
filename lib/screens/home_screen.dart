@@ -146,7 +146,7 @@ class HomeScreen extends StatelessWidget {
                   children: [
                     Icon(Icons.lock_outline, size: 14, color: Colors.grey.shade600),
                     const SizedBox(width: 4),
-                    Text(tr('Your data stays on this device.'),
+                    Text(tr('Your data is saved securely in the cloud.'),
                         style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                   ],
                 ),

@@ -1,28 +1,22 @@
-﻿import 'package:sqflite/sqflite.dart';
-import '../core/session.dart';
-import '../models/budget.dart';
-import 'database_helper.dart';
+﻿import '../models/budget.dart';
+import 'firestore_db.dart';
 
-/// All SQL for budgets, limited to the logged-in user.
+/// Cloud Firestore reads and writes for budgets (users/{uid}/budgets).
+/// The category name is the document id, so each category has one limit.
 class BudgetRepository {
-  final _helper = DatabaseHelper.instance;
+  static const _name = 'budgets';
+
+  String _docId(String category) => category.replaceAll('/', '_');
 
   Future<List<Budget>> getAll() async {
-    final db = await _helper.database;
-    final rows = await db.query('budgets',
-        where: 'user_id = ?', whereArgs: [Session.userId], orderBy: 'category');
-    return rows.map(Budget.fromMap).toList();
+    final rows = await FirestoreDb.readAll(_name);
+    final list = rows.map(Budget.fromMap).toList()..sort((a, b) => a.category.compareTo(b.category));
+    return list;
   }
 
-  Future<void> save(Budget b) async {
-    final db = await _helper.database;
-    final map = b.toMap()..['user_id'] = Session.userId;
-    await db.insert('budgets', map, conflictAlgorithm: ConflictAlgorithm.replace);
-  }
+  Future<void> save(Budget b) =>
+      FirestoreDb.write(FirestoreDb.col(_name).doc(_docId(b.category)).set(b.toMap()));
 
-  Future<void> delete(String category) async {
-    final db = await _helper.database;
-    await db.delete('budgets',
-        where: 'category = ? AND user_id = ?', whereArgs: [category, Session.userId]);
-  }
+  Future<void> delete(String category) =>
+      FirestoreDb.write(FirestoreDb.col(_name).doc(_docId(category)).delete());
 }

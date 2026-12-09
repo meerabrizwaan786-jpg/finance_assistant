@@ -297,12 +297,12 @@ class SettingsScreen extends StatelessWidget {
           _Header('Privacy'),
           ListTile(
             leading: Icon(Icons.lock_outline),
-            title: Text(tr('Your data stays on this device')),
+            title: Text(tr('Your data is private')),
             subtitle: Text(tr(
-                'All transactions and budgets are stored locally in SQLite. '
-                'When you ask for AI insights, only monthly totals by category are sent. '
-                'Notes and single transactions never leave the phone. '
-                'Your PIN is stored only as a secure hash.')),
+                'All transactions, budgets, goals and recurring items are stored in Cloud Firestore '
+                'under your own account, protected by security rules so only you can read them. '
+                'When you ask for AI insights, only monthly totals by category are sent to the AI. '
+                'Your PIN is stored on this phone only as a secure hash.')),
           ),
           ListTile(
             leading: Icon(Icons.info_outline),
@@ -313,7 +313,7 @@ class SettingsScreen extends StatelessWidget {
           ListTile(
             leading: Icon(Icons.trending_up),
             title: Text(tr('AI-Powered Personal Finance Assistant')),
-            subtitle: Text(tr('Version 1.0.0\nBuilt with Flutter, SQLite, Provider and the Claude API')),
+            subtitle: Text(tr('Version 1.0.0\nBuilt with Flutter, Firebase (Auth + Cloud Firestore), Provider and the Claude API')),
             isThreeLine: true,
           ),
           SizedBox(height: 24),

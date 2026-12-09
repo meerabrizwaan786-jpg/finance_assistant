@@ -5,6 +5,7 @@ import '../models/transaction.dart';
 /// Inserts realistic sample data for last month and this month.
 Future<void> insertDemoData() async {
   final repo = TransactionRepository();
+  final items = <TransactionModel>[];
   final r = Random(7);
   final now = DateTime.now();
   final thisMonth = DateTime(now.year, now.month, 1);
@@ -26,13 +27,13 @@ Future<void> insertDemoData() async {
     final isThisMonth = m == thisMonth;
     final days = isThisMonth ? now.day : DateTime(m.year, m.month + 1, 0).day;
 
-    await repo.insert(TransactionModel(
+    items.add(TransactionModel(
         type: 'income', amount: 60000, category: 'Salary',
         date: m, note: 'Monthly salary'));
-    await repo.insert(TransactionModel(
+    items.add(TransactionModel(
         type: 'income', amount: 8000, category: 'Freelance',
         date: DateTime(m.year, m.month, min(10, days)), note: 'Logo design'));
-    await repo.insert(TransactionModel(
+    items.add(TransactionModel(
         type: 'expense', amount: 4500, category: 'Bills',
         date: DateTime(m.year, m.month, min(5, days)), note: 'Electricity bill'));
 
@@ -40,7 +41,7 @@ Future<void> insertDemoData() async {
     for (var i = 0; i < count; i++) {
       final s = samples[r.nextInt(samples.length)];
       final amount = ((s.$3 + r.nextInt(s.$4 - s.$3)) ~/ 50) * 50;
-      await repo.insert(TransactionModel(
+      items.add(TransactionModel(
         type: 'expense',
         amount: amount,
         category: s.$1,
@@ -49,4 +50,6 @@ Future<void> insertDemoData() async {
       ));
     }
   }
+  // One batch write to Cloud Firestore instead of ~30 separate writes
+  await repo.insertMany(items);
 }

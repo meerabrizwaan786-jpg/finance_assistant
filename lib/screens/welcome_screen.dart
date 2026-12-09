@@ -101,7 +101,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     children: [
                       Icon(Icons.lock_outline, size: 14, color: Colors.white70),
                       SizedBox(width: 4),
-                      Text(tr('Your data stays on this device.'),
+                      Text(tr('Your data is saved securely in the cloud.'),
                           style: TextStyle(color: Colors.white70, fontSize: 12)),
                     ],
                   ),

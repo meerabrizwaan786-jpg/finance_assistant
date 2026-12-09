@@ -59,8 +59,15 @@ class _MainShellState extends State<MainShell> {
     final goals = context.read<GoalsProvider>();
     final recurring = context.read<RecurringProvider>();
     final insights = context.read<InsightsProvider>();
-    await Future.wait([tx.load(), budgets.load(), goals.load(), recurring.load(), insights.load()]);
-    await _applyRecurring();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await Future.wait([tx.load(), budgets.load(), goals.load(), recurring.load(), insights.load()]);
+      await _applyRecurring();
+    } catch (e) {
+      // Usually: Firestore rules not published, or no internet on the very first login
+      debugPrint('Could not load data from Cloud Firestore: $e');
+      messenger.showSnackBar(SnackBar(content: Text(tr('Could not load your data. Check your internet and try again.'))));
+    }
   }
 
   Future<void> _applyRecurring() async {

@@ -25,11 +25,12 @@ Future<void> main() async {
   }
   await initializeDateFormatting(); // month names in English and Urdu
   try {
-    // Online login (Firebase Authentication). Created by "flutterfire configure".
+    // Firebase Authentication (accounts) + Cloud Firestore (all data).
+    // firebase_options.dart is created by "flutterfire configure".
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
     SettingsProvider.firebaseReady = true;
   } catch (e) {
-    // The app still works offline with accounts saved on this phone
+    // Without Firebase the login screen shows an error message
     debugPrint('Firebase could not start: $e');
   }
   runApp(
